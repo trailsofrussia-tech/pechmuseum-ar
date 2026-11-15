@@ -7,6 +7,7 @@ export const FOOD_MODELS = [
   {id:'roast-meat',title:'Жаркое в горшке'},
   {id:'pork-knuckle',title:'Запечённая свиная рулька'},
   {id:'roasted-duck',title:'Запечённая утка'},
+  {id:'rye-bread',title:'Ржаной хлеб'},
 ];
 
 export function createFoodCollection({createCollection,...options}) {
