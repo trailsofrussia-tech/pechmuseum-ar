@@ -413,7 +413,7 @@ export function createExhibitHotspots(viewer, {idPrefix = 'exhibit-note'} = {}) 
   function syncVisibility() {
     for (const pin of pins) pin.hidden = !pointsVisible;
     toggle.hidden = pins.length === 0;
-    toggle.textContent = pointsVisible ? 'Скрыть кнопки' : 'Показать кнопки';
+    toggle.textContent = pointsVisible ? 'Скрыть метки' : 'Показать метки';
     toggle.setAttribute('aria-pressed', String(!pointsVisible));
   }
   toggle.addEventListener('click', () => {

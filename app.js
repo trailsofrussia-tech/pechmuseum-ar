@@ -9,6 +9,7 @@ import {createExhibitAudio} from './exhibit-audio.js?v=2594e5b1bca294a947e232932
 import {createGlinobitnayaCollection} from './glinobitnaya-collection.js?v=glina-20261114';
 import {createModelCollection} from './model-collection.js?v=food-20261114';
 import {createFoodCollection} from './food-collection.js?v=food-20261114';
+import {createArchiveInstruction} from './archive-instruction.js?v=instruction-v8';
 const $=id=>document.getElementById(id),ref=file=>localURL('assets/references/'+file);
 const viewer=$('viewer'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let current='kamenka',evidenceType='confirmed',raf=0,toastTimer=0,loadTimer=0,tutorialStarted=0,modelReady=false,viewerDefinition,activeModel=null,loadSequence=0;
@@ -44,6 +45,10 @@ const audioGuide=createExhibitAudio({
  'archive-fire':localURL('assets/audio/archive-fire-audioguide-v1.m4a'),
  kamenka:localURL('assets/audio/kamenka-audioguide-v2.m4a')
 });
+const archiveInstruction=createArchiveInstruction({
+ videoURL:localURL('assets/video/archive-instruction-v8.mp4'),
+ posterURL:localURL('assets/video/archive-instruction-v8.jpg')
+});
 let zoneMenuButton,zoneMenu;
 const getZone=id=>ZONES.find(z=>z.id===id),zonePath=id=>new URL(id+'/',APP_BASE).pathname;
 function routeZone(){const q=new URL(location.href).searchParams.get('scene'),p=location.pathname.slice(APP_BASE.pathname.length).split('/').filter(Boolean)[0];return getZone(q)?q:getZone(p)?p:'kamenka';}
@@ -76,7 +81,7 @@ async function selectScene(id,writeURL=true,requestedModel){
  const zone=getZone(id)||ZONES[0];id=zone.id;const sequence=++loadSequence;stopAnimation();clearTimeout(loadTimer);current=id;modelReady=false;exhibitHotspots.reset();
  const variant=getCollectionModel(id,requestedModel??(!writeURL?new URL(location.href).searchParams.get('model'):null));
  if(writeURL){const url=new URL(zonePath(id),location.origin);if(variant&&variant.id!=='interior')url.searchParams.set('model',variant.id);history.pushState({scene:id,model:variant?.id},'',url.pathname+url.search);}
- syncNavigation(zone);collectionChooser.sync(id,variant);syncPeriod(id,variant);audioGuide.sync(id);glinobitnayaCollection.sync(id);foodCollection.sync(id);
+ syncNavigation(zone);collectionChooser.sync(id,variant);syncPeriod(id,variant);audioGuide.sync(id);archiveInstruction.sync(id);glinobitnayaCollection.sync(id);foodCollection.sync(id);
  const s=SCENES[id],hasModel=Boolean(s?.model),audioOnly=id==='archive-fire';
  document.body.classList.toggle('archive-mode',audioOnly);
  $('empty-zone').hidden=hasModel||audioOnly;for(const key of ['experience','evidence','sources-nav','route-banner'])$(key).hidden=key==='experience'?!(hasModel||audioOnly):!hasModel;
@@ -118,3 +123,63 @@ $('ar-launch').addEventListener('click',async()=>{if(!modelReady){toast('3D-мо
 $('play').addEventListener('click',()=>{if($('play').getAttribute('aria-pressed')==='true'){stopAnimation();return;}$('smoke-diagram').hidden=false;$('timeline').hidden=false;$('stage').dataset.phase='';$('play').setAttribute('aria-pressed','true');if(reduce.matches){$('smoke-diagram').dataset.phase='3';$('progress').value=7;$('stage').textContent='Статичная условная схема. '+SCENES[current].stages[2];$('play-label').textContent='Скрыть схему';return;}tutorialStarted=performance.now();$('smoke-diagram').classList.add('running');$('play-label').textContent='Остановить пояснение';updateTimeline();});
 reduce.addEventListener('change',stopAnimation);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAnimation();});
 setupNavigation();selectScene(routeZone(),false);
+
+// Feedback is a visitor-reviewed email draft; the exhibition does not send or store it.
+function setupVisitorFeedback(){
+ const section=document.createElement('section');
+ section.className='visitor-feedback';section.setAttribute('aria-labelledby','feedback-heading');
+ section.innerHTML='<p class="eyebrow">Ваше впечатление</p><h2 id="feedback-heading">Помогите сделать экскурсию лучше</h2><p>Расскажите, что понравилось, или сообщите, если что-то не работает.</p><div class="feedback-actions"><button type="button" class="button secondary" data-feedback="problem">Сообщить о проблеме</button><button type="button" class="button secondary" data-feedback="liked">Что понравилось</button></div>';
+ $('main').append(section);
+ const dialog=document.createElement('dialog');dialog.id='visitor-feedback-dialog';dialog.className='feedback-dialog';dialog.setAttribute('aria-labelledby','feedback-dialog-title');
+ dialog.innerHTML='<div class="feedback-dialog-head"><h2 id="feedback-dialog-title">Обратная связь</h2><button type="button" class="icon-button" aria-label="Закрыть обратную связь">×</button></div><p id="feedback-context" class="feedback-context"></p><label for="feedback-kind">О чём хотите рассказать?</label><select id="feedback-kind"><option value="problem">Сообщить о проблеме</option><option value="liked">Что понравилось</option></select><label for="feedback-message" id="feedback-message-label">Что произошло?</label><textarea id="feedback-message" rows="4" required minlength="3" maxlength="2000" aria-describedby="feedback-instructions" placeholder="Например: модель не появилась после загрузки"></textarea><p id="feedback-instructions">Откроется ваша почта. Проверьте текст и отправьте письмо, чтобы музей получил отзыв.</p><div class="feedback-actions"><a class="button primary" id="feedback-mail">Отправить</a><button type="button" class="button secondary" id="feedback-copy">Скопировать текст</button></div><p class="feedback-recipient">Почта музея: <a href="mailto:pechmuseum@mail.ru">pechmuseum@mail.ru</a></p><p id="feedback-status" class="feedback-status" role="status" aria-live="polite"></p><div id="feedback-manual-copy" hidden><label for="feedback-copy-text">Текст письма для копирования</label><textarea id="feedback-copy-text" rows="6" readonly></textarea></div>';
+ document.body.append(dialog);
+ const kind=$('feedback-kind'),message=$('feedback-message'),mail=$('feedback-mail'),status=$('feedback-status');
+ let trigger=null,context='',pageURL='',lastViewedModel=null;
+ // Attribute feedback to the model the visitor used, rather than combining two viewers.
+ document.addEventListener('change',event=>{
+  if(['food-model-select','glina-model-select','belaya-model-select'].includes(event.target.id)){
+   lastViewedModel={zone:current,title:event.target.selectedOptions[0].textContent.replace(/^\d+\s*·\s*/,'')};
+  }
+ });
+ document.addEventListener('pointerdown',event=>{
+  const control=event.composedPath().find(node=>/^(?:food|glina)-(?:viewer|reset|ar)$|^(?:viewer|reset-camera|ar-launch)$/.test(node?.id||''));
+  if(!control)return;
+  const title=control.id.startsWith('food-')?$('food-model-title')?.textContent:control.id.startsWith('glina-')?$('glina-model-title')?.textContent:viewer.dataset.modelTitle||$('viewer-badge').textContent;
+  if(title)lastViewedModel={zone:current,title};
+ });
+ const text=()=>[kind.selectedOptions[0].textContent,'Проект: Живая печь',context,'Страница: '+pageURL,'',message.value.trim()].join('\n');
+ function update(){
+  const liked=kind.value==='liked';
+  $('feedback-message-label').textContent=liked?'Что вам запомнилось?':'Что произошло?';
+  message.placeholder=liked?'Например: понравилось рассматривать блюда в 3D':'Например: модель не появилась после загрузки';
+  message.setCustomValidity(message.value.trim().length<3?'Напишите несколько слов об экскурсии.':'');
+  mail.href='mailto:pechmuseum@mail.ru?subject='+encodeURIComponent('Живая печь — '+kind.selectedOptions[0].textContent)+'&body='+encodeURIComponent(text());
+  status.textContent='';$('feedback-manual-copy').hidden=true;
+ }
+ function open(type,button){
+  trigger=button;kind.value=type;
+  const zone=getZone(current),model=lastViewedModel?.zone===current?lastViewedModel.title:viewer.dataset.modelTitle||$('viewer-badge').textContent;
+  context='Раздел: '+zone.title+(current!=='archive-fire'&&model&&model!==zone.title?'\nМодель: '+model:'');
+  const url=new URL('https://pechmuseum.ru/zhivaya-pech-ar');url.searchParams.set('scene',current);pageURL=url.href;
+  $('feedback-context').textContent=context;update();dialog.showModal();message.focus({preventScroll:true});
+ }
+ for(const button of section.querySelectorAll('[data-feedback]'))button.addEventListener('click',()=>open(button.dataset.feedback,button));
+ dialog.querySelector('.feedback-dialog-head button').addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('close',()=>trigger?.focus({preventScroll:true}));
+ dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
+ kind.addEventListener('change',update);message.addEventListener('input',update);
+ mail.addEventListener('click',e=>{if(!message.reportValidity())e.preventDefault();});
+ $('feedback-copy').addEventListener('click',async()=>{
+  if(!message.reportValidity())return;
+  try{
+   await navigator.clipboard.writeText(text());
+   status.textContent='Текст скопирован. Вставьте его в письмо на pechmuseum@mail.ru и отправьте.';
+  }catch{
+   // Preserve the visitor's message when clipboard access is unavailable.
+   $('feedback-manual-copy').hidden=false;
+   const copyText=$('feedback-copy-text');copyText.value=text();copyText.focus();copyText.select();
+   status.textContent='Выделите и скопируйте текст, затем отправьте его на pechmuseum@mail.ru.';
+  }
+ });
+}
+setupVisitorFeedback();
