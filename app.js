@@ -48,7 +48,7 @@ const audioGuide=createExhibitAudio({
  glinobitnaya:localURL('assets/audio/glinobitnaya-audioguide-v2.m4a'),
  belaya:localURL('assets/audio/belaya-audioguide-v2.m4a'),
  gollandka:localURL('assets/audio/gollandka-audioguide-v1.m4a'),
- burzhuyka:localURL('assets/audio/burzhuyka-audioguide-v1.m4a')
+ burzhuyka:localURL('assets/audio/burzhuyka-audioguide-v2.m4a')
 });
 const archiveInstruction=createArchiveInstruction({
  videoURL:localURL('assets/video/archive-instruction-v8.mp4'),
