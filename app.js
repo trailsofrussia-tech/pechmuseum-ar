@@ -10,6 +10,7 @@ import {createGlinobitnayaCollection} from './glinobitnaya-collection.js?v=glina
 import {createModelCollection} from './model-collection.js?v=food-20261114';
 import {createFoodCollection} from './food-collection.js?v=food-20261114';
 import {createArchiveInstruction} from './archive-instruction.js?v=instruction-v8';
+import {createBelayaScan} from './belaya-scan.js?v=1';
 const $=id=>document.getElementById(id),ref=file=>localURL('assets/references/'+file);
 const viewer=$('viewer'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let current='kamenka',evidenceType='confirmed',raf=0,toastTimer=0,loadTimer=0,tutorialStarted=0,modelReady=false,viewerDefinition,activeModel=null,loadSequence=0;
@@ -44,12 +45,14 @@ function syncPeriod(zone,model){
 const audioGuide=createExhibitAudio({
  'archive-fire':localURL('assets/audio/archive-fire-audioguide-v1.m4a'),
  kamenka:localURL('assets/audio/kamenka-audioguide-v2.m4a'),
- glinobitnaya:localURL('assets/audio/glinobitnaya-audioguide-v1.m4a')
+ glinobitnaya:localURL('assets/audio/glinobitnaya-audioguide-v1.m4a'),
+ belaya:localURL('assets/audio/belaya-audioguide-v1.m4a')
 });
 const archiveInstruction=createArchiveInstruction({
  videoURL:localURL('assets/video/archive-instruction-v8.mp4'),
  posterURL:localURL('assets/video/archive-instruction-v8.jpg')
 });
+const belayaScan=createBelayaScan({localURL});
 let zoneMenuButton,zoneMenu;
 const getZone=id=>ZONES.find(z=>z.id===id),zonePath=id=>new URL(id+'/',APP_BASE).pathname;
 function routeZone(){const q=new URL(location.href).searchParams.get('scene'),p=location.pathname.slice(APP_BASE.pathname.length).split('/').filter(Boolean)[0];return getZone(q)?q:getZone(p)?p:'kamenka';}
@@ -82,7 +85,7 @@ async function selectScene(id,writeURL=true,requestedModel){
  const zone=getZone(id)||ZONES[0];id=zone.id;const sequence=++loadSequence;stopAnimation();clearTimeout(loadTimer);current=id;modelReady=false;exhibitHotspots.reset();
  const variant=getCollectionModel(id,requestedModel??(!writeURL?new URL(location.href).searchParams.get('model'):null));
  if(writeURL){const url=new URL(zonePath(id),location.origin);if(variant&&variant.id!=='interior')url.searchParams.set('model',variant.id);history.pushState({scene:id,model:variant?.id},'',url.pathname+url.search);}
- syncNavigation(zone);collectionChooser.sync(id,variant);syncPeriod(id,variant);audioGuide.sync(id);archiveInstruction.sync(id);glinobitnayaCollection.sync(id);foodCollection.sync(id);
+ syncNavigation(zone);collectionChooser.sync(id,variant);syncPeriod(id,variant);audioGuide.sync(id);archiveInstruction.sync(id);belayaScan.sync(id);glinobitnayaCollection.sync(id);foodCollection.sync(id);
  const s=SCENES[id],hasModel=Boolean(s?.model),audioOnly=id==='archive-fire';
  document.body.classList.toggle('archive-mode',audioOnly);
  $('empty-zone').hidden=hasModel||audioOnly;for(const key of ['experience','evidence','sources-nav','route-banner'])$(key).hidden=key==='experience'?!(hasModel||audioOnly):!hasModel;
