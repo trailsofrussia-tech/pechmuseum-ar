@@ -13,7 +13,7 @@ for name in ('app.js', 'archive-instruction.js', 'burzhuyka-collection.js', 'exh
         shutil.copyfile(name, site / name)
 audio = site / 'assets' / 'audio'
 audio.mkdir(parents=True, exist_ok=True)
-for pattern in ('kamenka-audioguide-v*.m4a', 'archive-fire-audioguide-v*.m4a'):
+for pattern in ('kamenka-audioguide-v*.m4a', 'archive-fire-audioguide-v*.m4a', 'glinobitnaya-audioguide-v*.m4a'):
     for recording in Path('.').glob(pattern):
         shutil.copyfile(recording, audio / recording.name)
 video = site / 'assets' / 'video'

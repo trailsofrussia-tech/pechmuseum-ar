@@ -150,7 +150,7 @@ export function createExhibitAudio(recordings) {
       : waiting && playing ? 'Загрузка записи…'
       : media.ended ? 'Запись завершена'
       : playing ? 'Воспроизведение записи'
-      : started ? 'На паузе' : 'Голоса и фоновая атмосфера';
+      : started ? 'На паузе' : activeZone==='glinobitnaya' ? 'Фрагмент записи аудиогида' : 'Голоса и фоновая атмосфера';
     controls.hidden = !enabled || !started;
     renderNote();
     updateTime();
@@ -218,7 +218,7 @@ export function createExhibitAudio(recordings) {
       if(note.open)note.close();
       activeZone = zone;
       archive.hidden = next.hidden = zone !== 'archive-fire';
-      media.setAttribute('aria-label',zone==='archive-fire'?'Архив огня — вводная запись':'Аудиогид — каменка');
+      media.setAttribute('aria-label',zone==='archive-fire'?'Архив огня — вводная запись':zone==='glinobitnaya'?'Аудиогид — глинобитная печь':'Аудиогид — каменка');
       render();
     },
   };
