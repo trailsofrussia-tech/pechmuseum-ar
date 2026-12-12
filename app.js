@@ -45,8 +45,9 @@ function syncPeriod(zone,model){
 const audioGuide=createExhibitAudio({
  'archive-fire':localURL('assets/audio/archive-fire-audioguide-v1.m4a'),
  kamenka:localURL('assets/audio/kamenka-audioguide-v2.m4a'),
- glinobitnaya:localURL('assets/audio/glinobitnaya-audioguide-v1.m4a'),
- belaya:localURL('assets/audio/belaya-audioguide-v1.m4a')
+ glinobitnaya:localURL('assets/audio/glinobitnaya-audioguide-v2.m4a'),
+ belaya:localURL('assets/audio/belaya-audioguide-v2.m4a'),
+ gollandka:localURL('assets/audio/gollandka-audioguide-v1.m4a')
 });
 const archiveInstruction=createArchiveInstruction({
  videoURL:localURL('assets/video/archive-instruction-v8.mp4'),
