@@ -218,7 +218,7 @@ export function createExhibitAudio(recordings) {
       if(note.open)note.close();
       activeZone = zone;
       archive.hidden = next.hidden = zone !== 'archive-fire';
-      media.setAttribute('aria-label',{'archive-fire':'Архив огня — вводная запись',glinobitnaya:'Аудиогид — глинобитная печь',belaya:'Аудиогид — белая печь',gollandka:'Аудиогид — голландка',kamenka:'Аудиогид — каменка'}[zone]||'Аудиогид');
+      media.setAttribute('aria-label',{'archive-fire':'Архив огня — вводная запись',glinobitnaya:'Аудиогид — глинобитная печь',belaya:'Аудиогид — белая печь',gollandka:'Аудиогид — голландка',burzhuyka:'Аудиогид — буржуйка',kamenka:'Аудиогид — каменка'}[zone]||'Аудиогид');
       render();
     },
   };
