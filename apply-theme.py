@@ -75,3 +75,6 @@ for html in site.rglob('index.html'):
     text = text.replace('</head>', f'<link rel="stylesheet" href="{prefix}graphite.css?v={revision}">\n<script defer src="{prefix}embed-bridge.js?v={revision}"></script>\n</head>')
     html.write_text(text)
 print('Graphite theme and natural iframe height applied to all exhibition pages')
+
+for font_asset in ('science-gothic-500.ttf','literata-400.ttf','science-gothic-OFL.txt','literata-OFL.txt'):
+    shutil.copyfile(font_asset, site / font_asset)

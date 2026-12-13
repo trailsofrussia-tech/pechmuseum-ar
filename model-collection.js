@@ -53,7 +53,7 @@ export function createModelCollection({zone,prefix,title,eyebrow,models,assetDir
   async function load(force=false){
     if(force)retries.set(selected.id,Date.now());
     const retry=retries.get(selected.id);
-    const src=localURL(assetDirectory+'/'+filePrefix+'-'+selected.id+'-v1.glb')+(retry?'?retry='+retry:'');
+    const src=localURL(assetDirectory+'/'+filePrefix+'-'+selected.id+'-v'+(selected.version||1)+'.glb')+(retry?'?retry='+retry:'');
     if(!force&&started&&viewer.src===src){if(viewer.loaded)onLoad();return;}
     const token=++request;hotspots?.reset();started=true;ready=false;ar.disabled=true;reset.disabled=true;find('error').hidden=true;
     find('load-status').textContent='Загружается: '+selected.title;find('progress').value=0;find('loading').textContent='Готовим 3D-модель…';updateTitle();

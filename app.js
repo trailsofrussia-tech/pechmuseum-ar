@@ -8,7 +8,7 @@ import {createCollectionChoosers,getCollectionModel} from './burzhuyka-collectio
 import {createExhibitHotspots} from './exhibit-hotspots.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
 import {createExhibitAudio,KAMENKA_NOTE,TRANSCRIPTS} from './exhibit-audio.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
 import {createGlinobitnayaCollection} from './glinobitnaya-collection.js?v=glina-20261114';
-import {createModelCollection} from './model-collection.js?v=food-20261114';
+import {createModelCollection} from './model-collection.js?v=41';
 import {createFoodCollection} from './food-collection.js?v=food-20261114';
 import {createArchiveInstruction} from './archive-instruction.js?v=instruction-v8';
 import {createBelayaScan} from './belaya-scan.js?v=1';
@@ -24,7 +24,7 @@ const bruniquel=createModelCollection({
  localURL,zone:'kamenka',prefix:'bruniquel',eyebrow:'01 / Две проекции',
  title:'Проект: Пещера Брюникель',assetDirectory:'assets/bruniquel-collection',
  filePrefix:'bruniquel',orbit:'26deg 60deg auto',
- models:[{id:'terrain',title:'Схема с метками'},{id:'diorama',title:'Диорама',orbit:'12deg 42deg auto'}]
+ models:[{id:'terrain',version:2,orbit:'10deg 32deg auto',title:'Схема с метками'},{id:'diorama',title:'Диорама',orbit:'12deg 42deg auto'}]
 });
 const stages=createModelCollection({
  localURL,zone:'kurnaya',prefix:'stages',eyebrow:'03 / Курная печь',
