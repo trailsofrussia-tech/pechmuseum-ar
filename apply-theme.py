@@ -51,12 +51,20 @@ if glina.exists():
     code = glina.read_text()
     code = re.sub(r"(from './model-collection\.js)(?:\?[^']*)?(')", rf'\1?v={revision}\2', code)
     glina.write_text(code)
+for name in ('app.js', 'model-collection.js', 'belaya-scan.js'):
+    module = site / name
+    module.write_text(module.read_text().replace("from './viewer-support.js'", f"from './viewer-support.js?v={revision}'"))
 archive = site / 'archive-fire'
 archive.mkdir(parents=True, exist_ok=True)
 archive.joinpath('index.html').write_text(site.joinpath('kamenka/index.html').read_text().replace('<title>Каменка · Живая печь</title>', '<title>Архив огня · Живая печь</title>'))
 for html in site.rglob('index.html'):
     prefix = './' if html.parent == site else '../'
     text = html.read_text()
+    text = re.sub(r'<div class="learning-card">.*?<a class="source-peek".*?</a>', '', text, flags=re.S)
+    text = re.sub(r'<section class="evidence".*?</section>', '', text, flags=re.S)
+    text = re.sub(r'<a href="#evidence".*?</a>|<dialog id="photo-dialog".*?</dialog>', '', text, flags=re.S)
+    text = text.replace(' с историческими источниками.', '.').replace('Полный 3D-просмотр и источники доступны на странице.', 'Модель можно рассмотреть на странице.')
+    text = text.replace(' Поясняющие анимации и источники смотрите на странице.', '').replace('Можно продолжить знакомство по фотографиям и источникам ниже.', 'Попробуйте ещё раз.')
     text = text.replace('aria-label="Семь разделов выставки"', 'aria-label="Разделы выставки"')
     text = text.replace('class="story" aria-labelledby="scene-title"', 'class="story"')
     text = re.sub(r'(<section class="story"[^>]*>.*?</section>)(\s*)(<section class="viewer-panel"[^>]*>.*?</section>)', r'\3\2\1', text, flags=re.S)

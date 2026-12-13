@@ -6,15 +6,15 @@ import {ZONES} from './zones.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
 import {SCENES} from './scene-data.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
 import {createCollectionChoosers,getCollectionModel} from './burzhuyka-collection.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
 import {createExhibitHotspots} from './exhibit-hotspots.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
-import {createExhibitAudio,KAMENKA_NOTE} from './exhibit-audio.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
+import {createExhibitAudio,KAMENKA_NOTE,TRANSCRIPTS} from './exhibit-audio.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
 import {createGlinobitnayaCollection} from './glinobitnaya-collection.js?v=glina-20261114';
 import {createModelCollection} from './model-collection.js?v=food-20261114';
 import {createFoodCollection} from './food-collection.js?v=food-20261114';
 import {createArchiveInstruction} from './archive-instruction.js?v=instruction-v8';
 import {createBelayaScan} from './belaya-scan.js?v=1';
 const $=id=>document.getElementById(id);
-const viewer=$('viewer'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
-let current='kamenka',evidenceType='confirmed',raf=0,toastTimer=0,loadTimer=0,tutorialStarted=0,modelReady=false,activeModel=null,selectionURL,loadSequence=0;
+const viewer=$('viewer');
+let current='kamenka',toastTimer=0,loadTimer=0,modelReady=false,activeModel=null,selectionURL,loadSequence=0;
 const exhibitHotspots=createExhibitHotspots(viewer);
 const collectionChooser=createCollectionChoosers((zone,model)=>selectScene(zone,true,model));
 const glinobitnayaCollection=createGlinobitnayaCollection({localURL,createHotspots:createExhibitHotspots,createCollection:createModelCollection});
@@ -44,12 +44,12 @@ function syncPeriod(zone,model){
  periodBadge.setAttribute('aria-label',kind+': '+date);
 }
 const audioGuide=createExhibitAudio({
- 'archive-fire':{url:localURL('assets/audio/archive-fire-audioguide-v1.m4a'),duration:68,transcript:'[НУЖНА РАСШИФРОВКА]'},
+ 'archive-fire':{url:localURL('assets/audio/archive-fire-audioguide-v1.m4a'),duration:68,transcript:TRANSCRIPTS['archive-fire']},
  kamenka:{url:localURL('assets/audio/kamenka-audioguide-v2.m4a'),duration:107,transcript:KAMENKA_NOTE},
- glinobitnaya:{url:localURL('assets/audio/glinobitnaya-audioguide-v2.m4a'),duration:76,transcript:'[НУЖНА РАСШИФРОВКА]'},
- belaya:{url:localURL('assets/audio/belaya-audioguide-v2.m4a'),duration:87,transcript:'[НУЖНА РАСШИФРОВКА]'},
- gollandka:{url:localURL('assets/audio/gollandka-audioguide-v1.m4a'),duration:120,transcript:'[НУЖНА РАСШИФРОВКА]'},
- burzhuyka:{url:localURL('assets/audio/burzhuyka-audioguide-v3.m4a'),duration:157,transcript:'[НУЖНА РАСШИФРОВКА]'}
+ glinobitnaya:{url:localURL('assets/audio/glinobitnaya-audioguide-v2.m4a'),duration:76,transcript:TRANSCRIPTS['glinobitnaya']},
+ belaya:{url:localURL('assets/audio/belaya-audioguide-v2.m4a'),duration:87,transcript:TRANSCRIPTS['belaya']},
+ gollandka:{url:localURL('assets/audio/gollandka-audioguide-v1.m4a'),duration:120,transcript:TRANSCRIPTS['gollandka']},
+ burzhuyka:{url:localURL('assets/audio/burzhuyka-audioguide-v3.m4a'),duration:157,transcript:TRANSCRIPTS['burzhuyka']}
 });
 const archiveInstruction=createArchiveInstruction({
  videoURL:localURL('assets/video/archive-instruction-v8.mp4'),
@@ -58,7 +58,7 @@ const archiveInstruction=createArchiveInstruction({
 const belayaScan=createBelayaScan({localURL});
 const guideHead=document.createElement('section');
 guideHead.id='guide-head';
-guideHead.innerHTML='<h1></h1><a href="#evidence">Источники</a>';
+guideHead.innerHTML='<h1></h1>';
 document.querySelector('.zone-navigation').after(guideHead);
 let zoneMenuButton,zoneMenu;
 const getZone=id=>ZONES.find(z=>z.id===id),zonePath=id=>new URL(id+'/',APP_BASE).pathname;
@@ -85,8 +85,7 @@ function setupNavigation(){
  zoneMenu.addEventListener('click',e=>{if(e.target===zoneMenu){const r=zoneMenu.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)zoneMenu.close();}});
 }
 function syncNavigation(z){document.querySelectorAll('[data-scene]').forEach(a=>{if(a.dataset.scene===z.id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});$('zone-select').value=z.id;zoneMenuButton.textContent=z.number+' · '+z.title;zoneMenuButton.setAttribute('aria-label','Выбрать раздел: '+z.title);for(const a of document.querySelectorAll('a[href*="#"]')){const hash=new URL(a.href,location.href).hash;if(hash)a.href=location.pathname+location.search+hash;}document.title=z.title+' · Живая печь';}
-function renderEvidence(){const s=SCENES[current];if(!s?.evidence)return;$('evidence-content').replaceChildren(...s.evidence[evidenceType].map(([title,body],i)=>{const item=document.createElement('div'),n=document.createElement('span'),c=document.createElement('div'),h=document.createElement('h3'),p=document.createElement('p');item.className='evidence-item';n.textContent=String(i+1).padStart(2,'0');h.textContent=title;p.textContent=body;c.append(h,p);item.append(n,c);return item;}));document.querySelectorAll('[data-evidence]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.evidence===evidenceType)));}
-function stopAnimation(){cancelAnimationFrame(raf);$('smoke-diagram').hidden=true;$('smoke-diagram').classList.remove('running');if(typeof viewer.pause==='function'){viewer.pause();viewer.currentTime=0;}$('timeline').hidden=true;$('progress').value=0;$('play').setAttribute('aria-pressed','false');$('play-label').textContent=reduce.matches?'Показать схему без движения':'Показать, как работает';}
+function stopAnimation(){if(typeof viewer.pause==='function'){viewer.pause();viewer.currentTime=0;}}
 async function selectScene(id,writeURL=true,requestedModel,retry=false){
  const zone=getZone(id)||ZONES[0];id=zone.id;const sequence=++loadSequence;stopAnimation();clearTimeout(loadTimer);current=id;modelReady=false;exhibitHotspots.reset();
  $('ar-launch').disabled=$('reset-camera').disabled=true;
@@ -96,11 +95,10 @@ async function selectScene(id,writeURL=true,requestedModel,retry=false){
  if(writeURL){const url=new URL(zonePath(id),location.origin);if(variant&&variant.id!=='interior')url.searchParams.set('model',variant.id);history.pushState({scene:id,model:variant?.id},'',url.pathname+url.search);}
  guideHead.hidden=id==='archive-fire';
  guideHead.querySelector('h1').textContent=zone.title;
- guideHead.querySelector('a').hidden=!SCENES[id]?.evidence;
  syncNavigation(zone);collectionChooser.sync(id,variant);syncPeriod(id,variant);audioGuide.sync(id);archiveInstruction.sync(id);belayaScan.sync(id);glinobitnayaCollection.sync(id);foodCollection.sync(id);
  const s=SCENES[id],hasModel=Boolean(s?.model),audioOnly=id==='archive-fire';
  document.body.classList.toggle('archive-mode',audioOnly);
- $('empty-zone').hidden=hasModel||audioOnly;for(const key of ['experience','evidence','sources-nav','route-banner'])$(key).hidden=key==='experience'?!(hasModel||audioOnly):!hasModel;
+ $('empty-zone').hidden=hasModel||audioOnly;for(const key of ['experience','route-banner'])$(key).hidden=key==='experience'?!(hasModel||audioOnly):!hasModel;
  const next=ZONES[(ZONES.findIndex(z=>z.id===id)+1)%ZONES.length];$('next-scene').textContent='Далее: '+next.title;
  if(!hasModel){activeModel=null;clearSource();delete viewer.dataset.collectionModel;delete viewer.dataset.modelTitle;delete viewer.dataset.modelDescription;delete viewer.dataset.scaleNote;$('empty-zone-index').textContent=zone.number+' / Раздел выставки';$('empty-zone-title').textContent=zone.title;window.dispatchEvent(new Event('pech-model-change'));return;}
  activeModel=variant?{...s,...variant,orbit:variant.orbit||'28deg 66deg auto',target:variant.target||'auto auto auto',alt:variant.title}:s;
@@ -109,24 +107,9 @@ async function selectScene(id,writeURL=true,requestedModel,retry=false){
  if(variant){viewer.dataset.collectionModel=variant.id;viewer.dataset.modelTitle=variant.title;viewer.dataset.modelDescription=variant.description;viewer.dataset.scaleNote=variant.scaleNote||'';}
  else{delete viewer.dataset.collectionModel;delete viewer.dataset.modelTitle;delete viewer.dataset.modelDescription;delete viewer.dataset.scaleNote;}
  window.dispatchEvent(new Event('pech-model-change'));
- const hasSources=Boolean(s.evidence),hasDiagram=Boolean(s.diagram);for(const key of ['evidence','sources-nav'])$(key).hidden=!hasSources;document.querySelector('.source-peek').hidden=true;document.querySelector('.learning-card').hidden=!hasDiagram;
  document.querySelector('.scene-description').hidden=id!=='kamenka';
- $('scene-period').textContent=s.period;$('scene-title').innerHTML=s.title;$('scene-description').textContent=s.description;$('model-credit').textContent=s.viewerLabel;$('model-status').textContent=s.viewerNote;$('viewer-badge').textContent=variant?variant.title:(id==='kamenka'?'Жилище пещерного человека':zone.title);$('evidence-title').textContent='Модель и исторические источники';$('learning-title').textContent=s.learningTitle;$('learning-description').textContent=s.learningDescription;
- if(hasSources){
-   $('source-link').href=s.source;
-   $('source-link').textContent=id==='kamenka'?'Посмотреть фотографии на сайте музея ↗':'Открыть публикацию ↗';
-   $('evidence-title').textContent=id==='kamenka'?'Фотографии музейных реконструкций':'Источники';
-   document.querySelector('#evidence .section-heading > p').textContent=id==='kamenka'
-     ? 'Фотография музейной реконструкции служит визуальным референсом и не подтверждает размеры или детали этой 3D-модели.'
-     : s.photoCaption;
-   document.querySelector('.more-sources summary').textContent='Публикации и фотографии на сайтах источников';
-   document.querySelector('.rights-note').textContent=s.viewerNote;
-   document.querySelector('.more-sources').open=true;
- }
+ $('scene-period').textContent=s.period;$('scene-title').innerHTML=s.title;$('scene-description').textContent=s.description;$('model-credit').textContent=s.viewerLabel;$('model-status').textContent=s.viewerNote;$('viewer-badge').textContent=variant?variant.title:(id==='kamenka'?'Жилище пещерного человека':zone.title);
  document.querySelector('.viewer-index').textContent=zone.number;
- if(hasDiagram){const steps=$('smoke-diagram').querySelectorAll('.smoke-step');s.diagram.forEach(([title,detail],i)=>{steps[i].querySelector('strong').textContent=title;steps[i].querySelector('small').textContent=detail;});$('smoke-diagram').setAttribute('aria-label','Условная схема: '+s.diagram.map(x=>x.join(' — ')).join('; '));}
- if(hasSources){
- $('bibliography').replaceChildren(...s.bibliography.map(([name,url])=>{const p=document.createElement('p'),a=document.createElement('a');a.href=url;a.textContent=name;a.target='_blank';a.rel='noopener';p.append(a);return p;}));evidenceType='confirmed';renderEvidence();}$('play').disabled=!hasDiagram;
  $('loading-label').textContent='Готовим 3D-модель…';
  loadTimer=setTimeout(()=>failModel(sequence),loadLimit);
  try{
@@ -156,14 +139,11 @@ function unavailableAR(){
  showPoster($('viewer-error'),activeModel.model,activeModel.alt,true);
  $('viewer-error').scrollIntoView({block:'nearest'});
 }
-function finishAnimation(){cancelAnimationFrame(raf);$('progress').value=12;$('stage').textContent='Пояснение завершено. Движение и время показаны условно.';$('play').setAttribute('aria-pressed','false');$('play-label').textContent='Посмотреть ещё раз';$('smoke-diagram').classList.remove('running');$('smoke-diagram').dataset.phase='3';}
-function updateTimeline(){const t=(performance.now()-tutorialStarted)/1000;if(t>=12){finishAnimation();return;}$('progress').value=t;const phase=t<.5?0:t<3?1:t<7?2:3;$('smoke-diagram').dataset.phase=String(phase);if($('stage').dataset.phase!==String(phase)){$('stage').textContent=SCENES[current].stages[phase];$('stage').dataset.phase=phase;}raf=requestAnimationFrame(updateTimeline);}
 async function copyLink(text,b,code){b.disabled=true;try{if(!navigator.clipboard)throw Error();await Promise.race([navigator.clipboard.writeText(text),new Promise((_,reject)=>setTimeout(()=>reject(Error()),1500))]);b.textContent='Скопировано';}catch{const r=document.createRange();r.selectNodeContents(code);const selection=getSelection();selection.removeAllRanges();selection.addRange(r);b.textContent='Ссылка выделена — скопируйте';}finally{b.disabled=false;}}
 function renderNFC(){$('nfc-links').replaceChildren(...ZONES.map(z=>{const url=new URL(zonePath(z.id),location.origin).href,item=document.createElement('div'),h=document.createElement('strong'),code=document.createElement('code'),b=document.createElement('button'),qr=document.createElement('img'),a=document.createElement('a');item.className='nfc-item';h.textContent=z.number+' · '+z.title;code.textContent=url;b.textContent='Скопировать ссылку';b.addEventListener('click',()=>copyLink(url,b,code));qr.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(toSVG(url));qr.alt='QR-код: '+z.title;qr.width=132;qr.height=132;a.href=qr.src;a.download=z.id+'-qr.svg';a.className='text-link';a.textContent='Скачать QR-код';item.append(h,code,b,qr,a);return item;}));}
 document.querySelectorAll('[data-dialog]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.dialog==='nfc')renderNFC();showDialog(b.dataset.dialog);}));
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}}));
-document.querySelectorAll('[data-evidence]').forEach(b=>b.addEventListener('click',()=>{evidenceType=b.dataset.evidence;renderEvidence();}));
 window.addEventListener('popstate',()=>selectScene(routeZone(),false));
 $('next-scene').addEventListener('click',()=>{const i=ZONES.findIndex(z=>z.id===current);selectScene(ZONES[(i+1)%ZONES.length].id);$('main').scrollIntoView({behavior:'instant'});});
 $('reset-camera').addEventListener('click',()=>{const s=activeModel;if(s&&typeof viewer.jumpCameraToGoal==='function'){viewer.cameraOrbit=s.orbit;viewer.cameraTarget=s.target;viewer.jumpCameraToGoal();}});
@@ -180,8 +160,6 @@ $('ar-launch').addEventListener('click',async()=>{
  if(!viewer.canActivateAR)return unavailableAR();
  try{await viewer.activateAR()}catch{if(sequence===loadSequence)unavailableAR()}
 });
-$('play').addEventListener('click',()=>{if($('play').getAttribute('aria-pressed')==='true'){stopAnimation();return;}$('smoke-diagram').hidden=false;$('timeline').hidden=false;$('stage').dataset.phase='';$('play').setAttribute('aria-pressed','true');if(reduce.matches){$('smoke-diagram').dataset.phase='3';$('progress').value=7;$('stage').textContent='Статичная условная схема. '+SCENES[current].stages[2];$('play-label').textContent='Скрыть схему';return;}tutorialStarted=performance.now();$('smoke-diagram').classList.add('running');$('play-label').textContent='Остановить пояснение';updateTimeline();});
-reduce.addEventListener('change',stopAnimation);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAnimation();});
 setupNavigation();selectScene(routeZone(),false);
 
 // Feedback is a visitor-reviewed email draft; the exhibition does not send or store it.

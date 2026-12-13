@@ -21,7 +21,7 @@ export function showPoster(box,src,title,ar=false){
   const img=new Image(),message=document.createElement('p');
   img.alt=title;
   img.src=src.endsWith('.webp')?src:new URL('./assets/posters/'+src.split('/').pop().split('?')[0].replace(/\.glb$/,'.jpg'),import.meta.url).href;
-  message.textContent='3D недоступно на этом устройстве. Вы можете послушать аудиогид, прочитать текст и посмотреть схему';
+  message.textContent='3D недоступно на этом устройстве. Вы можете рассмотреть изображение модели или выбрать другой раздел.';
   message.setAttribute('role','status');
   button.textContent='Попробовать загрузить снова';
   box.replaceChildren(img,message,button);
