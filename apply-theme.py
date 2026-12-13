@@ -33,7 +33,7 @@ scan.mkdir(parents=True, exist_ok=True)
 for pattern in ('belaya-scan-*-v*.webp', 'belaya-scan-*-v*.glb'):
     for media in Path('.').glob(pattern):
         shutil.copyfile(media, scan / media.name)
-for zone in ('burzhuyka', 'ugol-pechnika', 'belaya', 'glinobitnaya', 'food'):
+for zone in ('burzhuyka', 'ugol-pechnika', 'belaya', 'glinobitnaya', 'food', 'bruniquel', 'stages'):
     collection = site / 'assets' / f'{zone}-collection'
     collection.mkdir(parents=True, exist_ok=True)
     for model in Path('.').glob(f'{zone}-*-v*.glb'):

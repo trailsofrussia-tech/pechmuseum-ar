@@ -1,12 +1,12 @@
-import {ensureViewer,showPoster,loadLimit} from './viewer-support.js';
+import {ensureViewer,showPoster,createRetry} from './viewer-support.js';
 export function createModelCollection({zone,prefix,title,eyebrow,models,assetDirectory,filePrefix,orbit='0deg 75deg auto',localURL,createHotspots,after=document.getElementById('experience')}) {
   const section=document.createElement('section');
-  section.className='model-collection '+(zone==='glinobitnaya'?'glinobitnaya-collection':'food-collection');
+  section.className='model-collection '+(zone==='glinobitnaya'?'glinobitnaya-collection':prefix+'-collection');
   section.hidden=true;
   section.setAttribute('aria-labelledby',prefix+'-collection-title');
   section.innerHTML=`
     <header class="glina-collection-heading"><span>${eyebrow}</span><h2 id="${prefix}-collection-title">${title}</h2></header>
-    <label class="glina-model-label" for="${prefix}-model-select">${zone==='belaya'?'Выберите блюдо':'Выберите 3D-модель'}</label>
+    <label class="glina-model-label" for="${prefix}-model-select">${zone==='belaya'?'Выберите блюдо':prefix==='stages'?'Выберите этап':prefix==='bruniquel'?'Выберите проекцию':'Выберите 3D-модель'}</label>
     <select id="${prefix}-model-select" class="glina-model-select"></select>
     <div class="viewer-panel ${prefix}-viewer-panel" aria-label="${title}">
       <div class="viewer-top"><span class="viewer-chip" id="${prefix}-model-title"></span><button type="button" class="icon-button" id="${prefix}-reset" aria-label="Вернуть исходный ракурс дополнительной модели"><svg aria-hidden="true"><use href="#i-reset"/></svg></button></div>
@@ -28,15 +28,15 @@ export function createModelCollection({zone,prefix,title,eyebrow,models,assetDir
   let active=false,visible=false,started=false,selected=models[0],request=0,ready=false;
   const retries=new Map();
   const observer=new IntersectionObserver(entries=>{
-    if(entries.some(entry=>entry.isIntersecting)){visible=true;observer.unobserve(section);if(active&&!started)load();}
+    visible=entries.some(entry=>entry.isIntersecting);if(visible&&active&&!started)load();
   },{rootMargin:'160px'});
   observer.observe(section);
   function updateTitle(){find('model-title').textContent=selected.title;viewer.setAttribute('alt',selected.title);viewer.setAttribute('aria-label',selected.title);}
   function resetCamera(){viewer.cameraOrbit=selected.orbit||orbit;viewer.cameraTarget='auto auto auto';viewer.jumpCameraToGoal?.();}
-  let timer,modelURL;
-  function fallback(arOnly=false){
+  const retryPlan=createRetry();
+  let modelURL;
+  function fallback(arOnly=false,error){
     if(!active||!modelURL)return;
-    clearTimeout(timer);
     if(!arOnly){
       request++;
       hotspots?.reset();
@@ -47,6 +47,7 @@ export function createModelCollection({zone,prefix,title,eyebrow,models,assetDir
       find('load-status').textContent=selected.title;
     }
     showPoster(find('error'),modelURL,selected.title,arOnly);
+    if(!arOnly)retryPlan.schedule(find('error'),()=>load(true),error);
     if(arOnly)find('error').scrollIntoView({block:'nearest'});
   }
   async function load(force=false){
@@ -57,21 +58,20 @@ export function createModelCollection({zone,prefix,title,eyebrow,models,assetDir
     const token=++request;hotspots?.reset();started=true;ready=false;ar.disabled=true;reset.disabled=true;find('error').hidden=true;
     find('load-status').textContent='Загружается: '+selected.title;find('progress').value=0;find('loading').textContent='Готовим 3D-модель…';updateTitle();
     modelURL=src;
-    clearTimeout(timer);
-    timer=setTimeout(()=>{if(token===request)fallback()},loadLimit);
+    retryPlan.cancel(!force);
     try{
-    await ensureViewer();
-    if(token!==request||!active)return;
-    resetCamera();
-    if(!force&&viewer.src===src&&viewer.loaded){onLoad();return;}
-    viewer.removeAttribute('loaded');viewer.src=src;
-    await viewer.updateComplete;
-    if(token===request&&active&&!ready&&viewer.loaded&&viewer.src===src)onLoad();
-    }catch{if(token===request)fallback()}
+      await ensureViewer();
+      if(token!==request||!active)return;
+      resetCamera();
+      if(!force&&viewer.src===src&&viewer.loaded){onLoad();return;}
+      viewer.removeAttribute('loaded');viewer.src=src;
+      await viewer.updateComplete;
+      if(token===request&&active&&!ready&&viewer.loaded&&viewer.src===src)onLoad();
+    }catch(error){if(token===request)fallback(false,error)}
   }
   function onLoad(){
     if(!active||viewer.src!==modelURL||!viewer.loaded||ready)return;
-    clearTimeout(timer);
+    retryPlan.cancel();
     viewer.setAttribute('loaded','');ready=true;ar.disabled=false;reset.disabled=false;find('error').hidden=true;
     find('load-status').textContent=selected.title+' · 3D-модель загружена';resetCamera();hotspots?.show(zone,selected.id);
   }
@@ -86,6 +86,6 @@ export function createModelCollection({zone,prefix,title,eyebrow,models,assetDir
   return {sync(scene){
     const next=scene===zone;if(active===next)return;active=next;section.hidden=!next;
     if(next){if(visible)load();}
-    else{clearTimeout(timer);request++;started=false;ready=false;ar.disabled=true;hotspots?.reset();if(customElements.get('model-viewer'))viewer.src=null;viewer.removeAttribute('src');viewer.removeAttribute('loaded');}
+    else{retryPlan.cancel();visible=false;observer.unobserve(section);observer.observe(section);request++;started=false;ready=false;ar.disabled=true;hotspots?.reset();if(customElements.get('model-viewer'))viewer.src=null;viewer.removeAttribute('src');viewer.removeAttribute('loaded');}
   }};
 }

@@ -1,4 +1,4 @@
-import {ensureViewer,showPoster,loadLimit} from './viewer-support.js';
+import {ensureViewer,showPoster,createRetry} from './viewer-support.js';
 // Fixed projection layers are rendered from the supplied exterior and cutaway GLBs.
 // The cutaway has an independent geometry, so register its stove body and clip to that surface.
 const SIZE = 1024;
@@ -25,7 +25,8 @@ export function createBelayaScan({localURL}) {
   document.querySelector('.zone-navigation').after(section);
   const q=s=>section.querySelector(s), field=q('.stove-scan-field'), base=q('#stove-scan-exterior'), canvas=q('canvas'), ctx=canvas.getContext('2d'), reticle=q('.stove-scan-reticle'), status=q('#stove-scan-status'), detail=q('#stove-scan-detail'), markerBox=q('.stove-scan-markers'), progress=q('.stove-scan-progress'), controls=q('.stove-scan-nodes'), all=q('#stove-scan-all'), reset=q('#stove-scan-reset'), details=q('details'), stage=q('.stove-scan-3d-stage'), modelStatus=q('.stove-scan-3d-status');
   const mask=document.createElement('canvas');mask.width=mask.height=SIZE;const m=mask.getContext('2d');
-  let cut=null, ready=false, loading=false, active=false, pointer=null, last=null, raf=0, full=false, viewer=null, modelKind='exterior', modelSequence=0, modelTimer;
+  let cut=null, ready=false, loading=false, active=false, pointer=null, last=null, raf=0, full=false, viewer=null, modelKind='exterior', modelSequence=0;
+  const scanRetry=createRetry();
   const found=new Set();
   const buttons=NODES.map((node,i)=>{
     const button=document.createElement('button');button.type='button';button.className='stove-scan-node';button.textContent=`${String(i+1).padStart(2,'0')} · ${node.name}`;button.setAttribute('aria-pressed','false');button.disabled=true;controls.append(button);
@@ -57,23 +58,24 @@ export function createBelayaScan({localURL}) {
   fallback.hidden=true;
   fallback.className='scan-fallback';
   stage.after(fallback);
-  function fail(seq){
+  function fail(seq,error){
     if(seq!==modelSequence)return;
-    unloadModel();
+    unloadModel(true);
     stage.hidden=true;
     showPoster(fallback,asset(modelKind,'webp'),'Проекция белой печи');
+    scanRetry.schedule(fallback,()=>loadModel(true),error);
   }
   async function loadModel(retryLoad=false){
-    unloadModel();
+    unloadModel(retryLoad);
     const seq=modelSequence;
     if(!active||!details.open)return;
-    modelTimer=setTimeout(()=>fail(seq),loadLimit);
+
     modelStatus.textContent='Загрузка 3D-проекции…';
     try{await ensureViewer();if(seq!==modelSequence||!active||!details.open)return;
-      if(!viewer){viewer=document.createElement('model-viewer');viewer.className='stove-scan-viewer';viewer.setAttribute('camera-controls','');viewer.setAttribute('camera-orbit','-90deg 70deg auto');viewer.setAttribute('interaction-prompt','none');viewer.setAttribute('shadow-intensity','0.4');viewer.setAttribute('environment-image','neutral');viewer.addEventListener('load',()=>{if(seq!==modelSequence)return;clearTimeout(modelTimer);modelStatus.textContent='Вращайте одним пальцем. Разведите два пальца, чтобы приблизить.'});viewer.addEventListener('error',()=>fail(seq));stage.append(viewer);}
+      if(!viewer){viewer=document.createElement('model-viewer');viewer.className='stove-scan-viewer';viewer.setAttribute('camera-controls','');viewer.setAttribute('camera-orbit','-90deg 70deg auto');viewer.setAttribute('interaction-prompt','none');viewer.setAttribute('shadow-intensity','0.4');viewer.setAttribute('environment-image','neutral');viewer.addEventListener('load',()=>{if(seq!==modelSequence)return;scanRetry.cancel();modelStatus.textContent='Вращайте одним пальцем. Разведите два пальца, чтобы приблизить.'});viewer.addEventListener('error',()=>fail(seq));stage.append(viewer);}
       viewer.alt=modelKind==='exterior'?'3D-проекция целой белой печи':'3D-проекция печи в разрезе';viewer.src=asset(modelKind,'glb')+(retryLoad?'?retry='+Date.now():'');
-    }catch{fail(seq)}}
-  function unloadModel(){clearTimeout(modelTimer);modelSequence++;fallback.hidden=true;stage.hidden=false;if(viewer){viewer.remove();viewer=null;}modelStatus.textContent='';}
+    }catch(error){fail(seq,error)}}
+  function unloadModel(keepCount=false){scanRetry.cancel(!keepCount);modelSequence++;fallback.hidden=true;stage.hidden=false;if(viewer){viewer.remove();viewer=null;}modelStatus.textContent='';}
   details.addEventListener('toggle',()=>details.open?loadModel():unloadModel());
   for(const b of section.querySelectorAll('[data-kind]'))b.addEventListener('click',()=>{if(b.dataset.kind===modelKind)return;modelKind=b.dataset.kind;for(const x of section.querySelectorAll('[data-kind]'))x.setAttribute('aria-pressed',String(x===b));loadModel();});
   all.disabled=true;reset.disabled=true;

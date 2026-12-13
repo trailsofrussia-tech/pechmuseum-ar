@@ -184,7 +184,7 @@ export function createExhibitAudio(recordings) {
       : waiting && playing ? 'Загрузка записи…'
       : media.ended ? 'Запись завершена'
       : playing ? 'Воспроизведение записи'
-      : started ? 'На паузе' : 'Голоса и фоновая атмосфера';
+      : started ? 'На паузе' : '';
     controls.hidden = !enabled || !started;
     panel.hidden = !enabled;
     updateTime();

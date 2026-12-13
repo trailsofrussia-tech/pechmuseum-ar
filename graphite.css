@@ -396,3 +396,26 @@ body .button {white-space:normal;height:auto}
   .viewer-error img {height:190px}
   .exhibit-note-card p,.doll-description p,.feedback-dialog p,.stove-scan p,.stove-scan-detail,.glina-load-status {font-size:16px}
 }
+
+/* Управление экспозицией и компактный выбор проекций */
+#audio-preview-status:empty {display:none}
+body :is(button,.button,.zone-links a,.zone-menu-options button,.stove-scan-3d summary,.feedback-dialog select):not(.exhibit-hotspot) {border-radius:14px}
+body .primary::after {border-radius:10px}
+body :is(.icon-button,.exhibit-note-close,.zone-menu-head button) {border-radius:50%;min-width:44px}
+body .zone-menu,body .feedback-dialog,body .archive-instruction-dialog {border-radius:20px}
+body .model-picker {width:min(360px,calc(100vw - 32px));padding:14px;max-height:76dvh}
+body.pech-embedded .model-picker[open] {max-height:min(540px,var(--embed-dialog-max-height,76dvh))}
+.model-picker .zone-menu-head {position:sticky;top:-14px;z-index:1;background:#202124;margin:-14px -14px 6px;padding:10px 14px}
+.model-picker .zone-menu-head h2 {font:20px/1.2 Georgia,serif;letter-spacing:0}
+.model-picker .zone-menu-options button {gap:10px;font:16px/1.25 Arial,sans-serif;min-height:46px;padding:9px 12px}
+.model-picker .zone-menu-options button[aria-pressed=true] {border-color:var(--sepia-bright);background:#cfaf8720}
+.model-picker .zone-menu-options button[aria-pressed=true]::after {content:'✓';margin-left:auto;color:var(--sepia-bright)}
+.model-picker .zone-menu-options button img {width:48px;height:40px;object-fit:contain;border-radius:8px}
+.model-trigger {min-width:0;margin:0;font:16px/1.35 Arial,sans-serif;align-items:center;overflow-wrap:anywhere}
+.model-collection .model-trigger {margin-bottom:16px}
+.projection-switch {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center;margin-bottom:16px}
+.projection-switch .model-trigger {margin:0;padding:10px 28px 10px 12px}
+.projection-switch .model-trigger::after {right:10px}
+.projection-switch .icon-button {font:28px/1 Arial,sans-serif;width:44px;height:44px}
+.model-collection .glina-collection-heading {margin-bottom:18px}
+.model-collection {padding-top:24px}

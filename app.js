@@ -1,4 +1,4 @@
-import {ensureViewer,showPoster,loadLimit} from './viewer-support.js';
+import {ensureViewer,showPoster,createRetry} from './viewer-support.js';
 import {toSVG} from './vendor/qr-local.js';
 const APP_BASE=new URL('.',import.meta.url);
 const localURL=p=>new URL(p.replace(/^\//,''),APP_BASE).href;
@@ -14,11 +14,125 @@ import {createArchiveInstruction} from './archive-instruction.js?v=instruction-v
 import {createBelayaScan} from './belaya-scan.js?v=1';
 const $=id=>document.getElementById(id);
 const viewer=$('viewer');
-let current='kamenka',toastTimer=0,loadTimer=0,modelReady=false,activeModel=null,selectionURL,loadSequence=0;
+let current='kamenka',toastTimer=0,modelReady=false,activeModel=null,selectionURL,loadSequence=0;
 const exhibitHotspots=createExhibitHotspots(viewer);
 const collectionChooser=createCollectionChoosers((zone,model)=>selectScene(zone,true,model));
 const glinobitnayaCollection=createGlinobitnayaCollection({localURL,createHotspots:createExhibitHotspots,createCollection:createModelCollection});
 const foodCollection=createFoodCollection({localURL,createCollection:createModelCollection});
+// Keep the existing selects as the shared model state for navigation and feedback.
+const bruniquel=createModelCollection({
+ localURL,zone:'kamenka',prefix:'bruniquel',eyebrow:'01 / Две проекции',
+ title:'Проект: Пещера Брюникель',assetDirectory:'assets/bruniquel-collection',
+ filePrefix:'bruniquel',orbit:'26deg 60deg auto',
+ models:[{id:'terrain',title:'Схема с метками'},{id:'diorama',title:'Диорама',orbit:'12deg 42deg auto'}]
+});
+const stages=createModelCollection({
+ localURL,zone:'kurnaya',prefix:'stages',eyebrow:'03 / Курная печь',
+ title:'Этапы постройки',assetDirectory:'assets/stages-collection',
+ filePrefix:'stages',orbit:'26deg 60deg auto',
+ models:[{id:'base',title:'Основание'},{id:'stone',title:'Каменная засыпка'},
+         {id:'vault',title:'Форма свода'},{id:'arch',title:'Стены и устье'}]
+});
+
+function setupModelPicker(select){
+ const label=select.labels[0];
+ const section=select.closest('section');
+ const title=section.querySelector('h2')?.textContent||label.textContent;
+ const trigger=document.createElement('button');
+ trigger.type='button';
+ trigger.className='zone-menu-trigger model-trigger';
+ trigger.id=select.id+'-trigger';
+ trigger.setAttribute('aria-haspopup','dialog');
+ trigger.setAttribute('aria-expanded','false');
+ if(select.hasAttribute('aria-describedby'))trigger.setAttribute('aria-describedby',select.getAttribute('aria-describedby'));
+ const dialog=document.createElement('dialog');
+ dialog.className='zone-menu model-picker';
+ dialog.id=select.id+'-dialog';
+ trigger.setAttribute('aria-controls',dialog.id);
+ dialog.innerHTML='<div class="zone-menu-head"><h2></h2><button class="icon-button" type="button" aria-label="Закрыть выбор">×</button></div><div class="zone-menu-options"></div>';
+ const heading=dialog.querySelector('h2');
+ heading.id=dialog.id+'-heading';
+ heading.textContent=title;
+ dialog.setAttribute('aria-labelledby',heading.id);
+ const list=dialog.querySelector('.zone-menu-options');
+ const series=select.id==='stages-model-select'||select.id==='bruniquel-model-select';
+ const options=Array.from(select.options,(o,i)=>{
+   const b=document.createElement('button'),number=document.createElement('span');
+   b.type='button';
+   number.textContent=String(i+1).padStart(2,'0');
+   b.append(number,document.createTextNode(o.textContent.replace(/^\d+\s*·\s*/,'')));
+   if(series){
+     const preview=new Image();
+     preview.alt='';
+     preview.loading='lazy';
+     preview.src=localURL('assets/posters/'+select.id.split('-')[0]+'-'+o.value+'-v1.jpg');
+     b.insertBefore(preview,number.nextSibling);
+   }
+   b.onclick=()=>{
+     dialog.close();
+     if(i!==select.selectedIndex){
+       select.selectedIndex=i;
+       select.dispatchEvent(new Event('change',{bubbles:true}));
+     }
+   };
+   list.append(b);
+   return b;
+ });
+ function sync(){
+   const selected=select.selectedIndex;
+   trigger.textContent=select.options[selected]?.textContent||title;
+   trigger.setAttribute('aria-label',label.textContent+' — '+trigger.textContent);
+   options.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)));
+ }
+ trigger.onclick=()=>{
+   sync();dialog.showModal();trigger.setAttribute('aria-expanded','true');
+   options[select.selectedIndex]?.focus({preventScroll:true});
+   const item=options[select.selectedIndex];
+   if(item)dialog.scrollTop=Math.max(0,item.offsetTop-dialog.clientHeight/2);
+ };
+ list.onkeydown=e=>{
+   const i=options.indexOf(e.target),last=options.length-1;
+   const next={ArrowDown:(i+1)%options.length,ArrowUp:(i+last)%options.length,Home:0,End:last}[e.key];
+   if(Number.isInteger(next)){e.preventDefault();options[next].focus()}
+ };
+ dialog.querySelector('.icon-button').onclick=()=>dialog.close();
+ dialog.onclick=e=>{
+   if(e.target!==dialog)return;
+   const r=dialog.getBoundingClientRect();
+   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+ };
+ dialog.onclose=()=>{trigger.setAttribute('aria-expanded','false');trigger.focus({preventScroll:true})};
+ select.hidden=true;
+ label.htmlFor=trigger.id;
+ select.after(trigger);
+ if(series){
+   const row=document.createElement('div');
+   row.className='projection-switch';
+   trigger.before(row);
+   row.append(trigger);
+   for(const direction of [-1,1]){
+     const arrow=document.createElement('button');
+     arrow.type='button';
+     arrow.className='icon-button';
+     arrow.setAttribute('aria-label',select.id.startsWith('stages')
+       ? (direction===1?'Следующий этап':'Предыдущий этап')
+       : (direction===1?'Следующая проекция':'Предыдущая проекция'));
+     arrow.textContent=direction===1?'›':'‹';
+     arrow.onclick=()=>{
+       select.selectedIndex=(select.selectedIndex+direction+options.length)%options.length;
+       select.dispatchEvent(new Event('change',{bubbles:true}));
+     };
+     if(direction===1)row.append(arrow);else row.prepend(arrow);
+   }
+ }
+ document.body.append(dialog);
+ select.addEventListener('change',sync);
+ sync();
+ return ()=>{if(dialog.open&&section.hidden)dialog.close();sync()};
+}
+const syncPickers=Array.from(document.querySelectorAll('select[id$="-model-select"]'),setupModelPicker);
+
+const mainRetry=createRetry();
 const periodBadge=document.createElement('div');
 periodBadge.className='viewer-period';
 viewer.closest('.viewer-panel').append(periodBadge);
@@ -87,7 +201,7 @@ function setupNavigation(){
 function syncNavigation(z){document.querySelectorAll('[data-scene]').forEach(a=>{if(a.dataset.scene===z.id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});$('zone-select').value=z.id;zoneMenuButton.textContent=z.number+' · '+z.title;zoneMenuButton.setAttribute('aria-label','Выбрать раздел: '+z.title);for(const a of document.querySelectorAll('a[href*="#"]')){const hash=new URL(a.href,location.href).hash;if(hash)a.href=location.pathname+location.search+hash;}document.title=z.title+' · Живая печь';}
 function stopAnimation(){if(typeof viewer.pause==='function'){viewer.pause();viewer.currentTime=0;}}
 async function selectScene(id,writeURL=true,requestedModel,retry=false){
- const zone=getZone(id)||ZONES[0];id=zone.id;const sequence=++loadSequence;stopAnimation();clearTimeout(loadTimer);current=id;modelReady=false;exhibitHotspots.reset();
+ const zone=getZone(id)||ZONES[0];id=zone.id;const sequence=++loadSequence;stopAnimation();mainRetry.cancel(!retry);current=id;modelReady=false;exhibitHotspots.reset();
  $('ar-launch').disabled=$('reset-camera').disabled=true;
  $('viewer-error').hidden=true;
  $('load-progress').value=0;
@@ -95,7 +209,7 @@ async function selectScene(id,writeURL=true,requestedModel,retry=false){
  if(writeURL){const url=new URL(zonePath(id),location.origin);if(variant&&variant.id!=='interior')url.searchParams.set('model',variant.id);history.pushState({scene:id,model:variant?.id},'',url.pathname+url.search);}
  guideHead.hidden=id==='archive-fire';
  guideHead.querySelector('h1').textContent=zone.title;
- syncNavigation(zone);collectionChooser.sync(id,variant);syncPeriod(id,variant);audioGuide.sync(id);archiveInstruction.sync(id);belayaScan.sync(id);glinobitnayaCollection.sync(id);foodCollection.sync(id);
+ syncNavigation(zone);collectionChooser.sync(id,variant);syncPeriod(id,variant);audioGuide.sync(id);archiveInstruction.sync(id);belayaScan.sync(id);glinobitnayaCollection.sync(id);foodCollection.sync(id);bruniquel.sync(id);stages.sync(id);syncPickers.forEach(sync=>sync());
  const s=SCENES[id],hasModel=Boolean(s?.model),audioOnly=id==='archive-fire';
  document.body.classList.toggle('archive-mode',audioOnly);
  $('empty-zone').hidden=hasModel||audioOnly;for(const key of ['experience','route-banner'])$(key).hidden=key==='experience'?!(hasModel||audioOnly):!hasModel;
@@ -111,28 +225,28 @@ async function selectScene(id,writeURL=true,requestedModel,retry=false){
  $('scene-period').textContent=s.period;$('scene-title').innerHTML=s.title;$('scene-description').textContent=s.description;$('model-credit').textContent=s.viewerLabel;$('model-status').textContent=s.viewerNote;$('viewer-badge').textContent=variant?variant.title:(id==='kamenka'?'Жилище пещерного человека':zone.title);
  document.querySelector('.viewer-index').textContent=zone.number;
  $('loading-label').textContent='Готовим 3D-модель…';
- loadTimer=setTimeout(()=>failModel(sequence),loadLimit);
+
  try{
    await ensureViewer();
    if(sequence!==loadSequence)return;
    viewer.cameraOrbit=selection.orbit;viewer.cameraTarget=selection.target;viewer.alt=selection.alt;viewer.setAttribute('aria-label',selection.alt);const reuseLoadedModel=viewer.src===selectionURL&&viewer.hasAttribute('loaded');if(!reuseLoadedModel)viewer.removeAttribute('loaded');viewer.removeAttribute('ios-src');viewer.setAttribute('ar-scale',variant?.scaleStatus==='estimated'?'fixed':'auto');viewer.setAttribute('min-camera-orbit','auto 25deg '+(id==='belaya'?'0.04m':variant&&variant.id!=='interior'?'auto':'2.4m'));viewer.setAttribute('max-camera-orbit','auto 87deg '+(id==='belaya'?'0.42m':variant&&variant.id!=='interior'?'auto':'8m')); // Quick Look exports a correctly typed USDZ Blob.
  viewer.src=selectionURL;if(reuseLoadedModel){onModelLoaded();return;}
- }catch{failModel(sequence)}
+ }catch(error){failModel(sequence,error)}
 }
 function clearSource(){
  if(customElements.get('model-viewer'))viewer.src=null;
  viewer.removeAttribute('src');
  viewer.removeAttribute('loaded');
 }
-function failModel(sequence){
+function failModel(sequence,error){
  if(sequence!==loadSequence||!activeModel)return;
  ++loadSequence;
- clearTimeout(loadTimer);
  modelReady=false;
  $('ar-launch').disabled=$('reset-camera').disabled=true;
  exhibitHotspots.reset();
  clearSource();
  showPoster($('viewer-error'),activeModel.model,activeModel.alt);
+ mainRetry.schedule($('viewer-error'),()=>selectScene(current,false,viewer.dataset.collectionModel,true),error);
 }
 function unavailableAR(){
  if(!modelReady||!activeModel)return;
@@ -148,7 +262,7 @@ window.addEventListener('popstate',()=>selectScene(routeZone(),false));
 $('next-scene').addEventListener('click',()=>{const i=ZONES.findIndex(z=>z.id===current);selectScene(ZONES[(i+1)%ZONES.length].id);$('main').scrollIntoView({behavior:'instant'});});
 $('reset-camera').addEventListener('click',()=>{const s=activeModel;if(s&&typeof viewer.jumpCameraToGoal==='function'){viewer.cameraOrbit=s.orbit;viewer.cameraTarget=s.target;viewer.jumpCameraToGoal();}});
 $('retry').addEventListener('click',()=>{clearSource();selectScene(current,false,viewer.dataset.collectionModel,true);});
-function onModelLoaded(){if(!activeModel||viewer.src!==selectionURL||!viewer.loaded)return;modelReady=true;$('ar-launch').disabled=$('reset-camera').disabled=false;clearTimeout(loadTimer);viewer.setAttribute('loaded','');$('viewer-error').hidden=true;viewer.pause();viewer.currentTime=0;$('load-progress').value=1;viewer.jumpCameraToGoal();exhibitHotspots.show(current,viewer.dataset.collectionModel);}
+function onModelLoaded(){if(!activeModel||viewer.src!==selectionURL||!viewer.loaded)return;modelReady=true;$('ar-launch').disabled=$('reset-camera').disabled=false;mainRetry.cancel();viewer.setAttribute('loaded','');$('viewer-error').hidden=true;viewer.pause();viewer.currentTime=0;$('load-progress').value=1;viewer.jumpCameraToGoal();exhibitHotspots.show(current,viewer.dataset.collectionModel);}
 viewer.addEventListener('load',onModelLoaded);
 viewer.addEventListener('progress',e=>{$('load-progress').value=e.detail.totalProgress;$('loading-label').textContent='Загрузка 3D · '+Math.round(e.detail.totalProgress*100)+'%';});
 viewer.addEventListener('error',()=>{if(activeModel&&viewer.src===selectionURL)failModel(loadSequence)});
@@ -175,14 +289,14 @@ function setupVisitorFeedback(){
  let trigger=null,context='',pageURL='',lastViewedModel=null;
  // Attribute feedback to the model the visitor used, rather than combining two viewers.
  document.addEventListener('change',event=>{
-  if(['food-model-select','glina-model-select','belaya-model-select'].includes(event.target.id)){
+  if(event.target.id?.endsWith('-model-select')){
    lastViewedModel={zone:current,title:event.target.selectedOptions[0].textContent.replace(/^\d+\s*·\s*/,'')};
   }
  });
  document.addEventListener('pointerdown',event=>{
-  const control=event.composedPath().find(node=>/^(?:food|glina)-(?:viewer|reset|ar)$|^(?:viewer|reset-camera|ar-launch)$/.test(node?.id||''));
+  const control=event.composedPath().find(node=>/^(?:food|glina|bruniquel|stages)-(?:viewer|reset|ar)$|^(?:viewer|reset-camera|ar-launch)$/.test(node?.id||''));
   if(!control)return;
-  const title=control.id.startsWith('food-')?$('food-model-title')?.textContent:control.id.startsWith('glina-')?$('glina-model-title')?.textContent:viewer.dataset.modelTitle||$('viewer-badge').textContent;
+  const title=control.closest('.model-collection')?.querySelector('.viewer-chip')?.textContent||viewer.dataset.modelTitle||$('viewer-badge').textContent;
   if(title)lastViewedModel={zone:current,title};
  });
  const text=()=>[kind.selectedOptions[0].textContent,'Проект: Живая печь',context,'Страница: '+pageURL,'',message.value.trim()].join('\n');
