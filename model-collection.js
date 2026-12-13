@@ -1,4 +1,5 @@
-export function createModelCollection({zone,prefix,title,eyebrow,models,assetDirectory,filePrefix,orbit='0deg 75deg auto',localURL,showFallback,createHotspots,after=document.getElementById('experience')}) {
+import {ensureViewer,showPoster,loadLimit} from './viewer-support.js';
+export function createModelCollection({zone,prefix,title,eyebrow,models,assetDirectory,filePrefix,orbit='0deg 75deg auto',localURL,createHotspots,after=document.getElementById('experience')}) {
   const section=document.createElement('section');
   section.className='model-collection '+(zone==='glinobitnaya'?'glinobitnaya-collection':'food-collection');
   section.hidden=true;
@@ -32,6 +33,22 @@ export function createModelCollection({zone,prefix,title,eyebrow,models,assetDir
   observer.observe(section);
   function updateTitle(){find('model-title').textContent=selected.title;viewer.setAttribute('alt',selected.title);viewer.setAttribute('aria-label',selected.title);}
   function resetCamera(){viewer.cameraOrbit=selected.orbit||orbit;viewer.cameraTarget='auto auto auto';viewer.jumpCameraToGoal?.();}
+  let timer,modelURL;
+  function fallback(arOnly=false){
+    if(!active||!modelURL)return;
+    clearTimeout(timer);
+    if(!arOnly){
+      request++;
+      hotspots?.reset();
+      ready=false;
+      ar.disabled=reset.disabled=true;
+      if(customElements.get('model-viewer'))viewer.src=null;viewer.removeAttribute('src');
+      viewer.removeAttribute('loaded');
+      find('load-status').textContent=selected.title;
+    }
+    showPoster(find('error'),modelURL,selected.title,arOnly);
+    if(arOnly)find('error').scrollIntoView({block:'nearest'});
+  }
   async function load(force=false){
     if(force)retries.set(selected.id,Date.now());
     const retry=retries.get(selected.id);
@@ -39,30 +56,36 @@ export function createModelCollection({zone,prefix,title,eyebrow,models,assetDir
     if(!force&&started&&viewer.src===src){if(viewer.loaded)onLoad();return;}
     const token=++request;hotspots?.reset();started=true;ready=false;ar.disabled=true;reset.disabled=true;find('error').hidden=true;
     find('load-status').textContent='Загружается: '+selected.title;find('progress').value=0;find('loading').textContent='Готовим 3D-модель…';updateTitle();
-    await customElements.whenDefined('model-viewer');
+    modelURL=src;
+    clearTimeout(timer);
+    timer=setTimeout(()=>{if(token===request)fallback()},loadLimit);
+    try{
+    await ensureViewer();
     if(token!==request||!active)return;
     resetCamera();
     if(!force&&viewer.src===src&&viewer.loaded){onLoad();return;}
     viewer.removeAttribute('loaded');viewer.src=src;
     await viewer.updateComplete;
     if(token===request&&active&&!ready&&viewer.loaded&&viewer.src===src)onLoad();
+    }catch{if(token===request)fallback()}
   }
   function onLoad(){
-    if(!active||!viewer.src||ready)return;
+    if(!active||viewer.src!==modelURL||!viewer.loaded||ready)return;
+    clearTimeout(timer);
     viewer.setAttribute('loaded','');ready=true;ar.disabled=false;reset.disabled=false;find('error').hidden=true;
     find('load-status').textContent=selected.title+' · 3D-модель загружена';resetCamera();hotspots?.show(zone,selected.id);
   }
   viewer.addEventListener('load',onLoad);
   viewer.addEventListener('progress',event=>{find('progress').value=event.detail.totalProgress;find('loading').textContent='Загрузка 3D · '+Math.round(event.detail.totalProgress*100)+'%';});
-  viewer.addEventListener('error',()=>{if(!active)return;hotspots?.reset();ready=false;ar.disabled=true;reset.disabled=true;find('error').hidden=false;find('load-status').textContent='Не удалось загрузить: '+selected.title;});
-  viewer.addEventListener('ar-status',event=>{if(event.detail.status==='failed')showFallback();});
+  viewer.addEventListener('error',()=>{if(viewer.src===modelURL)fallback()});
+  viewer.addEventListener('ar-status',event=>{if(ready&&event.detail.status==='failed')fallback(true);});
   select.addEventListener('change',()=>{selected=models.find(model=>model.id===select.value)||models[0];load();});
   reset.addEventListener('click',resetCamera);find('retry').addEventListener('click',()=>load(true));
-  ar.addEventListener('click',async()=>{if(!ready)return;if(!viewer.canActivateAR){showFallback();return;}try{await viewer.activateAR();}catch{showFallback();}});
+  ar.addEventListener('click',async()=>{if(!ready)return;if(!viewer.canActivateAR){fallback(true);return;}try{await viewer.activateAR();}catch{fallback(true);}});
   updateTitle();
   return {sync(scene){
     const next=scene===zone;if(active===next)return;active=next;section.hidden=!next;
     if(next){if(visible)load();}
-    else{request++;started=false;ready=false;ar.disabled=true;hotspots?.reset();viewer.src=null;viewer.removeAttribute('loaded');}
+    else{clearTimeout(timer);request++;started=false;ready=false;ar.disabled=true;hotspots?.reset();if(customElements.get('model-viewer'))viewer.src=null;viewer.removeAttribute('src');viewer.removeAttribute('loaded');}
   }};
 }

@@ -1,30 +1,3 @@
-// Track intervals actually played. Seeking does not count as listening.
-export class ListeningCoverage {
-  constructor() { this.ranges = []; this.cursor = null; }
-  interrupt() { this.cursor = null; }
-  sample(position, now, rate = 1) {
-    if (!Number.isFinite(position) || !Number.isFinite(now)) return;
-    const previous = this.cursor;
-    this.cursor = {position, now};
-    if (!previous) return;
-    const delta = position - previous.position;
-    const elapsed = Math.max(0, (now - previous.now) / 1000);
-    if (delta <= 0 || delta > elapsed * rate + 0.15) return;
-    const next = [...this.ranges, [previous.position, position]].sort((a,b) => a[0]-b[0]);
-    this.ranges = [];
-    for (const range of next) {
-      const last = this.ranges.at(-1);
-      if (last && range[0] <= last[1] + 0.04) last[1] = Math.max(last[1], range[1]);
-      else this.ranges.push([...range]);
-    }
-  }
-  complete(duration) {
-    if (!Number.isFinite(duration) || duration <= 0 || !this.ranges.length) return false;
-    const covered = this.ranges.reduce((sum,[start,end]) => sum + Math.max(0, Math.min(end,duration)-start), 0);
-    return this.ranges[0][0] <= 0.35 && this.ranges.at(-1)[1] >= duration - 0.35 && covered >= duration - 0.65;
-  }
-}
-
 export const KAMENKA_NOTE = [
   'Перед вами одна из самых древних форм печи — каменка, сложенная из крупных камней без связующего раствора.',
   'От открытого костра её отличают стенки и способность камня хранить тепло после того, как пламя погасло.',
@@ -88,41 +61,38 @@ export function createExhibitAudio(recordings) {
     select.dispatchEvent(new Event('change', {bubbles:true}));
   });
 
-  const noteButton = document.createElement('button');
-  noteButton.type = 'button'; noteButton.id = 'audio-note-open';
-  noteButton.className = 'button secondary audio-note-open'; noteButton.textContent = 'Открыть заметку';
-  noteButton.setAttribute('aria-controls', 'audio-note-dialog'); noteButton.setAttribute('aria-haspopup','dialog');
-  noteButton.setAttribute('aria-expanded','false'); noteButton.setAttribute('aria-describedby','audio-note-hint');
-  const noteHint = document.createElement('p'); noteHint.id='audio-note-hint'; noteHint.setAttribute('role','status');
-  panel.append(noteButton,noteHint);
-  const note = document.createElement('dialog'); note.id = 'audio-note-dialog'; note.className = 'audio-note-dialog';
-  note.setAttribute('aria-labelledby','audio-note-title');
-  const head = document.createElement('div'); head.className='zone-menu-head';
-  const title = document.createElement('h2'); title.id='audio-note-title'; title.textContent='Заметка · Каменка';
-  const close = document.createElement('button'); close.type='button'; close.className='icon-button';
-  close.textContent='×'; close.setAttribute('aria-label','Закрыть заметку'); head.append(title,close);
-  const text = document.createElement('div'); text.className='audio-note-text';
-  for (const paragraph of KAMENKA_NOTE) { const p=document.createElement('p'); p.textContent=paragraph; text.append(p); }
-  note.append(head,text); document.body.append(note);
-  close.addEventListener('click',()=>note.close());
-  note.addEventListener('close',()=>{noteButton.setAttribute('aria-expanded','false');if(!noteButton.hidden)noteButton.focus({preventScroll:true});});
-  note.addEventListener('click',e=>{if(e.target===note){const r=note.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)note.close();}});
-
   let activeZone = '', started = false, waiting = false, failed = false, serial = 0;
-  const coverage = new ListeningCoverage();
-  const completionKey = 'pech-audio-complete:kamenka-v2';
-  let unlocked = false;
-  try { unlocked = localStorage.getItem(completionKey) === '1'; } catch {}
-  function renderNote() {
-    noteButton.hidden = noteHint.hidden = activeZone !== 'kamenka';
-    noteButton.disabled = !unlocked;
-    noteHint.textContent = unlocked ? 'Заметка доступна' : 'Заметка откроется после полного прослушивания';
-  }
-  noteButton.addEventListener('click',()=>{if(!unlocked)return;note.showModal();noteButton.setAttribute('aria-expanded','true');});
   const available = () => Boolean(recordings[activeZone]);
-  const recordListening = () => {
-    if (activeZone === 'kamenka' && started && !failed && !media.seeking) coverage.sample(media.currentTime,performance.now(),media.playbackRate);
-  };
+  const noteButton = document.createElement('button');
+  noteButton.type = 'button';
+  noteButton.id = 'audio-note-open';
+  noteButton.className = 'button secondary audio-note-open';
+  noteButton.setAttribute('aria-controls','audio-note');
+  const note = document.createElement('section');
+  note.id = 'audio-note';
+  note.className = 'audio-note-text';
+  panel.append(noteButton,note);
+  function expand(open) {
+    note.hidden = !open;
+    noteButton.textContent = open ? 'Свернуть текст' : 'Читать текст';
+    noteButton.setAttribute('aria-expanded',String(open));
+  }
+  noteButton.addEventListener('click',()=>expand(note.hidden));
+  function resetNote() {
+    expand(false);
+    const paragraphs = recordings[activeZone]?.transcript;
+    noteButton.hidden = !Array.isArray(paragraphs);
+    note.replaceChildren();
+    if (noteButton.hidden) return;
+    const title = document.createElement('h2');
+    title.textContent = 'Текст аудио-заметки';
+    note.append(title);
+    for (const paragraph of paragraphs) {
+      const p = document.createElement('p');
+      p.textContent = paragraph;
+      note.append(p);
+    }
+  }
   const format = seconds => {
     if (!Number.isFinite(seconds)) return '—:—';
     const s = Math.max(0, Math.floor(seconds));
@@ -133,32 +103,32 @@ export function createExhibitAudio(recordings) {
     seek.disabled = !Number.isFinite(duration) || duration <= 0;
     seek.max = Number.isFinite(duration) ? String(duration) : '0';
     seek.value = String(media.currentTime || 0);
-    seek.setAttribute('aria-valuetext', format(media.currentTime) + ' из ' + format(duration));
-    clock.textContent = format(media.currentTime) + ' / ' + format(duration);
+    seek.setAttribute('aria-valuetext', format(media.currentTime) + ' из ' + format(Math.round(duration)));
+    clock.textContent = format(media.currentTime) + ' / ' + format(Math.round(duration));
   }
   function render() {
     const enabled = available();
     button.setAttribute('aria-disabled', String(!enabled));
     const playing = enabled && started && !media.paused && !media.ended;
     path.setAttribute('d', playing ? 'M8 5v14M16 5v14' : 'm9 5 11 7-11 7V5Z');
-    label.textContent = !enabled || !started ? 'Прослушать фрагмент записи'
+    label.textContent = !enabled ? '' : !started
+      ? (activeZone === 'archive-fire' ? 'Прослушать аудиогид' : 'Прослушать заметку') + ' · ' + format(recordings[activeZone].duration)
       : failed ? 'Повторить загрузку записи'
       : media.ended ? 'Прослушать ещё раз'
       : playing ? 'Пауза' : 'Продолжить прослушивание';
-    status.textContent = !enabled ? 'Аудиофрагмент готовится'
+    status.textContent = !enabled ? ''
       : failed ? 'Не удалось загрузить запись. Нажмите, чтобы попробовать ещё раз.'
       : waiting && playing ? 'Загрузка записи…'
       : media.ended ? 'Запись завершена'
       : playing ? 'Воспроизведение записи'
       : started ? 'На паузе' : 'Голоса и фоновая атмосфера';
     controls.hidden = !enabled || !started;
-    renderNote();
+    panel.hidden = !enabled;
     updateTime();
   }
   function release() {
     serial++;
     media.pause();
-    coverage.interrupt();
     media.removeAttribute('src');
     media.load();
     started = false; waiting = false; failed = false;
@@ -169,7 +139,7 @@ export function createExhibitAudio(recordings) {
       serial++; media.pause(); waiting = false; render(); return;
     }
     if (failed) release();
-    if (!media.getAttribute('src')) media.src = recordings[activeZone];
+    if (!media.getAttribute('src')) media.src = recordings[activeZone].url;
     if (media.ended) media.currentTime = 0;
     const request = ++serial;
     started = true; waiting = true; failed = false;
@@ -185,26 +155,13 @@ export function createExhibitAudio(recordings) {
     });
   });
   seek.addEventListener('input', () => {
-    coverage.interrupt();
     if (Number.isFinite(media.duration)) media.currentTime = Math.min(media.duration, Number(seek.value));
     updateTime();
-  });
-  media.addEventListener('seeking',()=>coverage.interrupt());
-  media.addEventListener('seeked',()=>{coverage.interrupt();if(!media.paused)recordListening();});
-  media.addEventListener('timeupdate',()=>{if(!media.paused)recordListening();});
-  media.addEventListener('pause',()=>{recordListening();coverage.interrupt();});
-  media.addEventListener('ended',()=>{
-    recordListening();coverage.interrupt();
-    if(activeZone==='kamenka' && !failed && coverage.complete(media.duration)) {
-      unlocked=true;try{localStorage.setItem(completionKey,'1');}catch{}
-    }
-    renderNote();
-    if(activeZone==='kamenka' && !unlocked)noteHint.textContent='Для заметки прослушайте запись целиком, включая пропущенные части';
   });
   for (const name of ['loadedmetadata', 'durationchange', 'timeupdate', 'seeked']) media.addEventListener(name, updateTime);
   for (const name of ['play', 'pause', 'ended']) media.addEventListener(name, render);
   media.addEventListener('waiting', () => { waiting = true; render(); });
-  media.addEventListener('playing', () => { waiting = false; recordListening(); render(); });
+  media.addEventListener('playing', () => { waiting = false; render(); });
   media.addEventListener('error', () => {
     if (!available() || !media.getAttribute('src')) return;
     waiting = false; failed = true; render();
@@ -215,8 +172,10 @@ export function createExhibitAudio(recordings) {
     sync(zone) {
       if (zone === activeZone) return;
       release();
-      if(note.open)note.close();
       activeZone = zone;
+      resetNote();
+      if (zone === 'archive-fire') archive.querySelector('.archive-caption').after(panel);
+      else document.getElementById('guide-head').append(panel);
       archive.hidden = next.hidden = zone !== 'archive-fire';
       media.setAttribute('aria-label',{'archive-fire':'Архив огня — вводная запись',glinobitnaya:'Аудиогид — глинобитная печь',belaya:'Аудиогид — белая печь',gollandka:'Аудиогид — голландка',burzhuyka:'Аудиогид — буржуйка',kamenka:'Аудиогид — каменка'}[zone]||'Аудиогид');
       render();

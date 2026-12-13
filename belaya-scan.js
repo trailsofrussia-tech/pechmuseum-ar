@@ -1,3 +1,4 @@
+import {ensureViewer,showPoster,loadLimit} from './viewer-support.js';
 // Fixed projection layers are rendered from the supplied exterior and cutaway GLBs.
 // The cutaway has an independent geometry, so register its stove body and clip to that surface.
 const SIZE = 1024;
@@ -20,11 +21,11 @@ export function createBelayaScan({localURL}) {
   <div class="stove-scan-nodes" aria-label="Узлы конструкции"></div>
   <div class="stove-scan-actions"><button type="button" class="button secondary" id="stove-scan-all">Показать весь разрез</button><button type="button" class="button secondary" id="stove-scan-reset">Сбросить проекцию</button></div>
   <details class="stove-scan-3d"><summary>Рассмотреть проекции в 3D</summary><div class="stove-scan-mode" role="group" aria-label="Выбор проекции"><button type="button" class="button secondary" data-kind="exterior" aria-pressed="true">Целая печь</button><button type="button" class="button secondary" data-kind="cutaway" aria-pressed="false">Внутренний разрез</button></div><div class="stove-scan-3d-stage"></div><p class="stove-scan-3d-status" role="status" aria-live="polite"></p></details>
-  <p class="stove-scan-caption">Художественная реконструкция по предоставленным моделям. Разрез условный.</p>`;
+  <p class="stove-scan-caption">Художественная реконструкция. Разрез условный.</p>`;
   document.querySelector('.zone-navigation').after(section);
   const q=s=>section.querySelector(s), field=q('.stove-scan-field'), base=q('#stove-scan-exterior'), canvas=q('canvas'), ctx=canvas.getContext('2d'), reticle=q('.stove-scan-reticle'), status=q('#stove-scan-status'), detail=q('#stove-scan-detail'), markerBox=q('.stove-scan-markers'), progress=q('.stove-scan-progress'), controls=q('.stove-scan-nodes'), all=q('#stove-scan-all'), reset=q('#stove-scan-reset'), details=q('details'), stage=q('.stove-scan-3d-stage'), modelStatus=q('.stove-scan-3d-status');
   const mask=document.createElement('canvas');mask.width=mask.height=SIZE;const m=mask.getContext('2d');
-  let cut=null, ready=false, loading=false, active=false, pointer=null, last=null, raf=0, full=false, viewer=null, modelKind='exterior', modelSequence=0, modelPromise=null;
+  let cut=null, ready=false, loading=false, active=false, pointer=null, last=null, raf=0, full=false, viewer=null, modelKind='exterior', modelSequence=0, modelTimer;
   const found=new Set();
   const buttons=NODES.map((node,i)=>{
     const button=document.createElement('button');button.type='button';button.className='stove-scan-node';button.textContent=`${String(i+1).padStart(2,'0')} · ${node.name}`;button.setAttribute('aria-pressed','false');button.disabled=true;controls.append(button);
@@ -49,15 +50,32 @@ export function createBelayaScan({localURL}) {
   all.addEventListener('click',()=>{if(!ready)return;if(full){clear();return;}full=true;all.textContent='Вернуть внешний вид';m.fillStyle='#fff';m.fillRect(0,0,SIZE,SIZE);for(let i=0;i<NODES.length;i++){found.add(i);buttons[i].button.setAttribute('aria-pressed','true');buttons[i].marker.hidden=false;}detail.hidden=false;detail.textContent='Разрез восстановлен. Выберите любой узел, чтобы открыть пояснение.';update();queue();});
   reset.addEventListener('click',()=>{if(!ready){load();return;}clear();});
   function load(){if(loading||ready)return;loading=true;status.textContent='Готовим проекцию…';all.disabled=true;reset.disabled=true;cut=new Image();cut.decoding='async';base.src=asset('exterior','webp');cut.src=asset('cutaway','webp');Promise.all([base.decode(),cut.decode()]).then(()=>{ready=true;loading=false;all.disabled=reset.disabled=false;for(const {button} of buttons)button.disabled=false;update();queue();}).catch(()=>{loading=false;reset.disabled=false;status.textContent='Не удалось загрузить проекцию. Нажмите «Сбросить проекцию», чтобы повторить.';});}
-  async function loadModel(){const seq=++modelSequence;if(!active||!details.open)return;modelStatus.textContent='Загрузка 3D-проекции…';
-    try{if(!customElements.get('model-viewer'))await(modelPromise??=import(localURL('vendor/model-viewer.min.js')));if(seq!==modelSequence||!active||!details.open)return;
-      if(!viewer){viewer=document.createElement('model-viewer');viewer.className='stove-scan-viewer';viewer.setAttribute('camera-controls','');viewer.setAttribute('camera-orbit','-90deg 70deg auto');viewer.setAttribute('interaction-prompt','none');viewer.setAttribute('shadow-intensity','0.4');viewer.setAttribute('environment-image','neutral');viewer.addEventListener('load',()=>{modelStatus.textContent='Вращайте одним пальцем. Разведите два пальца, чтобы приблизить.'});viewer.addEventListener('error',()=>{modelStatus.textContent='Не удалось загрузить модель. Закройте и откройте 3D-проекцию повторно.'});stage.append(viewer);}
-      viewer.alt=modelKind==='exterior'?'3D-проекция целой белой печи':'3D-проекция печи в разрезе';viewer.src=asset(modelKind,'glb');
-    }catch{modelStatus.textContent='Не удалось открыть 3D-проекцию.';modelPromise=null;}}
-  function unloadModel(){modelSequence++;if(viewer){viewer.remove();viewer=null;}modelStatus.textContent='';}
+  const fallback=document.createElement('div'),retry=document.createElement('button');
+  retry.className='button secondary';
+  retry.onclick=()=>loadModel(true);
+  fallback.append(retry);
+  fallback.hidden=true;
+  fallback.className='scan-fallback';
+  stage.after(fallback);
+  function fail(seq){
+    if(seq!==modelSequence)return;
+    unloadModel();
+    stage.hidden=true;
+    showPoster(fallback,asset(modelKind,'webp'),'Проекция белой печи');
+  }
+  async function loadModel(retryLoad=false){
+    unloadModel();
+    const seq=modelSequence;
+    if(!active||!details.open)return;
+    modelTimer=setTimeout(()=>fail(seq),loadLimit);
+    modelStatus.textContent='Загрузка 3D-проекции…';
+    try{await ensureViewer();if(seq!==modelSequence||!active||!details.open)return;
+      if(!viewer){viewer=document.createElement('model-viewer');viewer.className='stove-scan-viewer';viewer.setAttribute('camera-controls','');viewer.setAttribute('camera-orbit','-90deg 70deg auto');viewer.setAttribute('interaction-prompt','none');viewer.setAttribute('shadow-intensity','0.4');viewer.setAttribute('environment-image','neutral');viewer.addEventListener('load',()=>{if(seq!==modelSequence)return;clearTimeout(modelTimer);modelStatus.textContent='Вращайте одним пальцем. Разведите два пальца, чтобы приблизить.'});viewer.addEventListener('error',()=>fail(seq));stage.append(viewer);}
+      viewer.alt=modelKind==='exterior'?'3D-проекция целой белой печи':'3D-проекция печи в разрезе';viewer.src=asset(modelKind,'glb')+(retryLoad?'?retry='+Date.now():'');
+    }catch{fail(seq)}}
+  function unloadModel(){clearTimeout(modelTimer);modelSequence++;fallback.hidden=true;stage.hidden=false;if(viewer){viewer.remove();viewer=null;}modelStatus.textContent='';}
   details.addEventListener('toggle',()=>details.open?loadModel():unloadModel());
   for(const b of section.querySelectorAll('[data-kind]'))b.addEventListener('click',()=>{if(b.dataset.kind===modelKind)return;modelKind=b.dataset.kind;for(const x of section.querySelectorAll('[data-kind]'))x.setAttribute('aria-pressed',String(x===b));loadModel();});
   all.disabled=true;reset.disabled=true;
-  const audioPanel=document.querySelector('.audio-preview');
-  return {sync(zone){const show=zone==='belaya';if(show===active)return;active=show;section.hidden=!show;if(show){section.after(audioPanel);audioPanel.classList.add('belaya-scan-audio');load();}else{pointer=null;last=null;reticle.hidden=true;details.open=false;unloadModel();audioPanel.classList.remove('belaya-scan-audio');document.getElementById('experience').append(audioPanel);}}};
+  return {sync(zone){const show=zone==='belaya';if(show===active)return;active=show;section.hidden=!show;if(show){load();}else{pointer=null;last=null;reticle.hidden=true;details.open=false;unloadModel();}}};
 }

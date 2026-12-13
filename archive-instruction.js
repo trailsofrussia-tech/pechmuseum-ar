@@ -8,13 +8,6 @@ export function createArchiveInstruction({videoURL, posterURL}) {
   entry.setAttribute('aria-controls', 'archive-instruction-dialog');
   document.getElementById('archive-intro').append(entry);
 
-  const prompt = document.createElement('aside');
-  prompt.id = 'archive-instruction-prompt';
-  prompt.className = 'archive-instruction-prompt'; prompt.hidden = true;
-  prompt.setAttribute('aria-label', 'Инструкция по работе с аудиогидом');
-  prompt.innerHTML = '<div><p class="eyebrow">Инструктаж экспедиции</p><button type="button" class="button primary" aria-haspopup="dialog" aria-controls="archive-instruction-dialog">Ознакомиться с инструкцией</button></div><button type="button" class="icon-button" aria-label="Закрыть приглашение к инструкции">×</button>';
-  document.body.append(prompt);
-
   const dialog = document.createElement('dialog');
   dialog.id = 'archive-instruction-dialog'; dialog.className = 'archive-instruction-dialog';
   dialog.setAttribute('aria-labelledby', 'archive-instruction-title');
@@ -25,12 +18,10 @@ export function createArchiveInstruction({videoURL, posterURL}) {
   document.body.append(dialog);
   const status = dialog.querySelector('[role="status"]');
   const close = dialog.querySelector('button');
-  let activeZone = '', announced = false, timer = 0;
-
-  function hidePrompt() { clearTimeout(timer); prompt.hidden = true; }
+  let activeZone = '';
   function open(event) {
     if (activeZone !== 'archive-fire') return;
-    hidePrompt(); status.textContent = '';
+    status.textContent = '';
     for (const media of document.querySelectorAll('audio, video')) {
       if (media !== video) media.pause();
     }
@@ -44,14 +35,9 @@ export function createArchiveInstruction({videoURL, posterURL}) {
     });
   }
   entry.addEventListener('click', open);
-  prompt.querySelector('.button').addEventListener('click', open);
-  prompt.querySelector('.icon-button').addEventListener('click', () => {
-    hidePrompt(); entry.focus({preventScroll:true});
-  });
   close.addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
     video.pause();
-    // A dismissed popup stays hidden; return to the permanent entry on the page.
     if (activeZone === 'archive-fire') entry.focus({preventScroll:true});
   });
   dialog.addEventListener('click', event => {
@@ -68,18 +54,13 @@ export function createArchiveInstruction({videoURL, posterURL}) {
 
   return {
     sync(zone) {
-      activeZone = zone; hidePrompt();
+      activeZone = zone;
       if (zone !== 'archive-fire') {
         if (dialog.open) dialog.close();
         video.pause();
         return;
       }
-      if (!announced) {
-        timer = setTimeout(() => {
-          if (activeZone !== 'archive-fire') return;
-          announced = true; prompt.hidden = false;
-        }, 600);
-      }
+
     }
   };
 }

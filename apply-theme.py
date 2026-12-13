@@ -8,7 +8,14 @@ site = Path(sys.argv[1])
 revision = sys.argv[2]
 shutil.copyfile('graphite.css', site / 'graphite.css')
 shutil.copyfile('embed-bridge.js', site / 'embed-bridge.js')
-for name in ('app.js', 'archive-instruction.js', 'belaya-scan.js', 'burzhuyka-collection.js', 'exhibit-hotspots.js', 'exhibit-audio.js', 'glinobitnaya-collection.js', 'model-collection.js', 'food-collection.js', 'zones.js', 'scene-data.js'):
+from zipfile import ZipFile
+posters = site / 'assets' / 'posters'
+posters.mkdir(parents=True, exist_ok=True)
+with ZipFile('posters.zip') as archive:
+    for name in archive.namelist():
+        if re.fullmatch(r'[a-z0-9-]+[.]jpg', name):
+            (posters / name).write_bytes(archive.read(name))
+for name in ('viewer-support.js', 'app.js', 'archive-instruction.js', 'belaya-scan.js', 'burzhuyka-collection.js', 'exhibit-hotspots.js', 'exhibit-audio.js', 'glinobitnaya-collection.js', 'model-collection.js', 'food-collection.js', 'zones.js', 'scene-data.js'):
     if Path(name).exists():
         shutil.copyfile(name, site / name)
 audio = site / 'assets' / 'audio'

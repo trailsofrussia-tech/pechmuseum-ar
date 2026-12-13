@@ -298,7 +298,7 @@ button:focus-visible, a:focus-visible, .zone-mobile select:focus-visible { outli
 @media(max-width:600px) { .feedback-actions { flex-direction:column; }.feedback-actions .button { width:100%; }.feedback-dialog { padding:18px; }.feedback-dialog-head h2 { font-size:25px; } }
 
 /* Introductory recording and a note earned by listening to the complete Kamenka track. */
-.archive-intro[hidden],.archive-next[hidden],.audio-note-open[hidden],#audio-note-hint[hidden] { display:none!important; }
+.archive-intro[hidden],.archive-next[hidden],.audio-note-open[hidden] { display:none!important; }
 .archive-mode .viewer-panel,.archive-mode .story,.archive-mode .primary-actions,.archive-mode .doll-description { display:none!important; }
 .archive-intro { order:0; position:relative; padding:36px clamp(22px,6vw,64px) 40px; border:1px solid var(--sepia-line); background:linear-gradient(#cfaf8708,#cfaf8702); text-align:center; }
 .archive-intro::before,.archive-intro::after { content:''; position:absolute; width:22px; height:22px; pointer-events:none; }
@@ -316,24 +316,13 @@ button:focus-visible, a:focus-visible, .zone-mobile select:focus-visible { outli
 .archive-mode .audio-preview { align-items:center; padding-top:12px; }
 .archive-next { order:4; align-self:center; margin-top:4px; }
 .audio-note-open { margin-top:10px; }
-.audio-note-open:disabled { opacity:.48; cursor:default; }
-.audio-preview #audio-note-hint { max-width:420px; line-height:1.6; }
-.audio-note-dialog { width:min(620px,calc(100vw - 28px)); max-height:calc(100dvh - 32px); padding:22px; border:1px solid var(--sepia-line); border-radius:0; overflow:auto; overscroll-behavior:contain; }
-.audio-note-dialog .zone-menu-head { position:sticky; top:-22px; margin:-22px -22px 20px; padding:20px 22px 16px; background:var(--canvas); z-index:1; align-items:center; }
-.audio-note-dialog h2 { margin:0; font:400 24px/1.3 Georgia,serif; }
 .audio-note-text p { margin:0 0 18px; color:var(--text); font:16px/1.75 Arial,sans-serif; }
 .audio-note-text p:last-child { margin-bottom:0; }
 @media (max-width:760px) { .audio-note-open { width:100%; } .archive-intro { padding-top:26px; } .archive-caption { font-size:12px; } .audio-note-text p { font-size:15px; } }
 
 /* Optional instruction at the archive entrance; the film starts only on a click. */
 .archive-instruction-open { margin-top:24px; max-width:100%; min-height:48px; white-space:normal; justify-content:center; text-align:center; }
-.archive-instruction-prompt[hidden] { display:none!important; }
-.archive-instruction-prompt { position:fixed; z-index:20; left:50%; bottom:max(16px,env(safe-area-inset-bottom)); transform:translateX(-50%); box-sizing:border-box; width:min(480px,calc(100% - 28px)); display:flex; align-items:flex-start; gap:12px; padding:16px; border:1px solid var(--sepia-line); background:var(--surface); box-shadow:0 12px 40px #0008; animation:archive-instruction-appear .2s ease-out; }
-.archive-instruction-prompt > div { flex:1; min-width:0; }
-.archive-instruction-prompt .eyebrow { margin:0 0 12px; color:var(--sepia-bright); font:11px/1.5 var(--mono); }
-.archive-instruction-prompt .button { width:100%; min-height:48px; padding:10px 12px; white-space:normal; text-align:center; justify-content:center; }
-.archive-instruction-prompt .icon-button,.archive-instruction-head .icon-button { flex:0 0 44px; width:44px; min-height:44px; font:28px/1 Arial,sans-serif; }
-body.pech-embedded .archive-instruction-prompt { top:var(--embed-toast-top,90%); bottom:auto; transform:translate(-50%,-100%); }
+.archive-instruction-head .icon-button { flex:0 0 44px; width:44px; min-height:44px; font:28px/1 Arial,sans-serif; }
 .archive-instruction-dialog { box-sizing:border-box; width:min(500px,calc(100vw - 28px)); max-height:calc(100dvh - 28px); padding:16px; overflow:auto; overscroll-behavior:contain; }
 .archive-instruction-head { display:flex; align-items:flex-start; gap:12px; margin-bottom:12px; }
 .archive-instruction-head h2 { flex:1; min-width:0; margin:0; font:400 22px/1.3 Georgia,serif; }
@@ -341,8 +330,6 @@ body.pech-embedded .archive-instruction-prompt { top:var(--embed-toast-top,90%);
 .archive-instruction-status { color:var(--muted); font:13px/1.6 Arial,sans-serif; }
 .archive-instruction-status:empty { display:none; }
 .archive-instruction-dialog > .text-link { display:inline-flex; align-items:center; min-height:44px; margin-top:8px; font:12px/1.5 var(--mono); }
-@keyframes archive-instruction-appear { from { opacity:0; } to { opacity:1; } }
-@media(prefers-reduced-motion:reduce) { .archive-instruction-prompt { animation:none; } }
 
 /* Белая печь: фиксированная проекция с ручным раскрытием конструкции. */
 .stove-scan[hidden],.stove-scan [hidden]{display:none!important}
@@ -359,3 +346,69 @@ body.pech-embedded .archive-instruction-prompt { top:var(--embed-toast-top,90%);
 @media(min-width:761px){.stove-scan,.belaya-scan-audio{max-width:640px}}
 .belaya-scan-audio{align-items:center}
 .belaya-scan-audio .audio-track-controls{width:100%}
+
+/* Сначала запись и текст, затем проекция. */
+#guide-head {display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;margin:0 auto 22px;max-width:850px}
+#guide-head h1 {order:0;margin:0;font:400 clamp(29px,4vw,44px)/1.15 Georgia,serif}
+#guide-head a,.bibliography a,#source-link {display:inline-flex;align-items:center;min-height:44px;color:#edcfab;overflow-wrap:anywhere}
+#guide-head .audio-preview {grid-column:1/-1;align-items:stretch;min-width:0}
+.archive-intro {padding:18px 14px}
+.archive-emblem {width:86px;height:86px;margin:18px auto}
+.archive-emblem span {font-size:52px}
+.archive-emblem::before {width:110px}
+.archive-emblem::after {height:110px}
+.archive-intro #archive-title {font-size:clamp(36px,6vw,58px);margin:14px auto}
+.archive-intro .archive-caption,.audio-note-text p,.learning-card p,.learning-card #stage,#evidence p,#evidence a,.experience .scene-description,.viewer-error p,.scan-fallback p {font:16px/1.55 Arial,sans-serif;color:var(--text);text-align:left;overflow-wrap:anywhere}
+.archive-intro .archive-caption {text-align:center}
+.archive-instruction-open {margin:14px auto 0}
+.archive-intro .audio-preview {margin:0 auto;max-width:540px;padding-top:18px}
+.audio-preview .audio-preview-button {width:100%;font:600 16px/1.4 Arial,sans-serif;letter-spacing:normal;text-transform:none;padding-inline:8px;white-space:normal;background:#edcfab;color:#191b20}
+.audio-preview #audio-preview-status {font-size:13px;color:#d0caca;text-align:center}
+.audio-preview .audio-note-open {margin:0}
+.audio-preview .audio-note-open,.archive-instruction-open,.archive-next,.viewer-error .button,.scan-fallback .button {font:16px/1.35 Arial,sans-serif;letter-spacing:normal}
+.audio-preview .audio-note-text p {margin:0 0 16px}
+#guide-head .audio-note-text {max-width:70ch;margin:0 auto}
+#guide-head .audio-preview-button:focus-visible {outline-color:#fff}
+.audio-note-text h2 {font:26px/1.3 Georgia,serif}
+body :is(button,select,summary,input[type=range],.button,.icon-button) {min-height:44px}
+body :is(button,a,select,summary,input,textarea):focus-visible {outline:3px solid #ffdaab;outline-offset:3px}
+body button:disabled,body .model-collection button:disabled {opacity:1;color:#c5c6ca;background:#383940;cursor:default}
+body .button {white-space:normal;height:auto}
+#evidence:not([hidden]),.experience .learning-card:not([hidden]),.experience .scene-description:not([hidden]) {display:block!important;order:5}
+.experience .scene-description:not([hidden]) {order:-1;margin:0}
+#evidence .reference-large,#evidence .source-gallery {display:none}
+#evidence .evidence-layout {display:block}
+#evidence .evidence-tabs {display:flex;flex-wrap:wrap}
+#evidence .evidence-tabs button {flex:1;min-width:125px}
+#evidence .bibliography a {color:#edcfab}
+#evidence .section-heading h2 {font-size:clamp(26px,4vw,40px);overflow-wrap:anywhere}
+#evidence .section-heading>* {min-width:0}
+.viewer-panel:has(.viewer-error:not([hidden])) {height:auto;min-height:0}
+.viewer-panel:has(.viewer-error:not([hidden])) > :not(.viewer-error) {display:none!important}
+.viewer-panel .viewer-error,.scan-fallback {position:relative;inset:auto;display:grid;gap:12px;justify-items:center;padding:14px;border:0;background:#25262a}
+.viewer-error img,.scan-fallback img {width:100%;max-height:42vh;object-fit:contain}
+.viewer-error p,.scan-fallback p {max-width:560px;margin:0}
+.viewer-error .button,.scan-fallback .button {max-width:100%;height:auto;white-space:normal;padding:10px}
+@media(max-width:760px){
+  #evidence .section-heading {display:block}
+  #evidence .bibliography {display:block}
+  #evidence .section-heading p {margin-top:12px}
+  .archive-intro .button {width:100%}
+  .smoke-diagram {flex-wrap:wrap}
+}
+
+.audio-track-clock {font-size:14px;color:#dedde0}
+#guide-head .audio-track-controls {width:100%}
+.viewer-error .button,.scan-fallback .button {letter-spacing:normal}
+.viewer-panel:has(.viewer-error:not([hidden]))::before {display:none}
+.experience:has(#viewer-error:not([hidden])) .primary-actions,
+.model-collection:has(.viewer-error:not([hidden])) .glina-ar {display:none}
+#evidence .rights-note {margin:16px 0}
+#evidence .evidence-tabs button {font-size:14px}
+#evidence .evidence-tabs button:focus-visible {outline-offset:-3px}
+#evidence .evidence-tabs button[aria-pressed=false] {color:#ced0d5}
+#evidence .evidence-tabs button[aria-pressed=true] {color:#edcfab}
+@media(max-width:760px){
+  .viewer-error img {height:190px}
+  .exhibit-note-card p,.doll-description p,.feedback-dialog p,.stove-scan p,.stove-scan-detail,.glina-load-status {font-size:16px}
+}
