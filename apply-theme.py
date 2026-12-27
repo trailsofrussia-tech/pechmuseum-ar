@@ -78,3 +78,14 @@ print('Graphite theme and natural iframe height applied to all exhibition pages'
 
 for font_asset in ('science-gothic-500.ttf','literata-400.ttf','science-gothic-OFL.txt','literata-OFL.txt'):
     shutil.copyfile(font_asset, site / font_asset)
+for name in ('missions.js','journey.js','guide-sw.js'):
+    shutil.copyfile(name,site/name)
+fast=site/'assets'/'fast'
+fast.mkdir(parents=True,exist_ok=True)
+for path in sorted(Path('.').glob('fast42-*.zip')):
+    with ZipFile(path) as archive:
+        for name in archive.namelist():
+            if re.fullmatch(r'[a-z0-9-]+[.]glb',name):
+                (fast/name).write_bytes(archive.read(name))
+if len(list(fast.glob('*.glb'))) != 43:
+    raise ValueError('Missing mobile models')

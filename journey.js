@@ -1,0 +1,239 @@
+import {mission,souvenir} from './missions.js?v=42'
+const by=id=>document.getElementById(id)
+const store=new Map()
+function read(key,def=null){try{return JSON.parse(localStorage.getItem(key))??store.get(key)??def}catch{return store.get(key)??def}}
+function write(key,val){store.set(key,val);try{localStorage.setItem(key,JSON.stringify(val))}catch{}}
+function insert(target,position,html){target.insertAdjacentHTML(position,html)}
+const standalone=window.self===window.top
+const params=new URLSearchParams(location.search)
+const museum='https://pechmuseum.ru'
+const api=location.hostname.endsWith('github.io')?null:new URL('/route-api',location.origin)
+const parentGuide=window.parent!==window
+function send(type,data){if(parentGuide)parent.postMessage({type:'pech-ar:'+type,...data},museum)}
+const selected=params.get('ticket')||new URLSearchParams(location.hash.slice(1)).get('ticket')
+const ticket=/^[a-f0-9]{32}$/.test(selected||'')?selected:read('pech:ticket')
+if(ticket)write('pech:ticket',ticket)
+const browser=read('pech:browser')||crypto.randomUUID()
+write('pech:browser',browser)
+const id=ticket||browser,number=read('pech:card:'+id)||crypto.randomUUID().slice(0,8).toUpperCase();write('pech:card:'+id,number)
+const key='guide42:'+id+':' + (params.get('via')==='test'?'test:':'')
+const source=['qr','nfc','test'].includes(params.get('via'))?params.get('via'):read(key+'via',ticket?'qr':'web')
+write(key+'via',source)
+const methodNames={audio:'Аудиозапись',model:'Исследование 3D',text:'Чтение',game:'Задание',scan:'Сканирование'}
+const queueKey=key+'queue'
+let syncing=false
+async function flush(){
+ if(syncing||!api)return
+ const batch=read(queueKey,[]).slice(0,50)
+ if(!batch.length)return
+ syncing=true
+ try{
+ const response=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,batch}),signal:AbortSignal.timeout(9000)})
+ if(!response.ok){if(response.status===403)by("cache42").textContent="Билет не подтверждён сервером. Прогресс хранится на этом устройстве.";return}
+ const report=await response.json()
+ const sent=new Set(batch.map(b=>b.eventId));write(queueKey,read(queueKey,[]).filter(b=>!sent.has(b.eventId)))
+ for(const row of report.records)if(!read(key+row.zone))write(key+row.zone,row)
+ window.dispatchEvent(new Event('route-sync'))
+ }catch{}finally{syncing=false}
+}
+function record(action,zone,reason='',value=0){
+ const e={action,zone,reason,value:Math.round(value)||0,source,time:Date.now(),eventId:crypto.randomUUID()}
+ if(api){const q=read(queueKey,[]);q.push(e);write(queueKey,q);flush()}
+ if(source!=='test')send('metric',{action,zone,reason,value:e.value,source})
+}
+if(api){addEventListener('online',flush);setInterval(flush,5000)}
+export function createJourney(zones,go){
+ const nav=document.querySelector('.zone-navigation'),feedback=document.querySelector('.visitor-feedback')
+ insert(nav,'afterend','<section id="journey"><button id="route-map" aria-label="Карта экспедиции"><span>Экспедиция</span><span id="dots"></span><strong id="score"></strong></button><button id="challenge">К заданию ↓</button><details id="settings42"><summary>Настройки</summary><label><input id="lite42" type="checkbox"> Только изображения</label><p>Без 3D и AR. Задания и тексты остаются доступны.</p><button id="offline42">Сохранить маршрут без 3D</button><p id="cache42" role="status"></p></details></section>')
+ insert(feedback,'beforebegin','<section class="quest" id="quest"></section><section id="route-end"><p id="award" role="status"></p><button id="continue42"></button><div id="diploma"></div></section>')
+ modes()
+ const audio=by('exhibit-audio'),note=by('audio-note'),box=by('quest'),score=by('score')
+ let z,index,activeMs,lastAction,kinds,paragraphs,reading,startTime,lastRead,restored=false,played=[],completed=false,visited=new Set()
+ const done=zone=>read(key+zone.id)
+ const count=()=>zones.filter(done).length
+ const top=()=>{by('main').scrollIntoView({block:'start',behavior:'instant'});send('top',{})}
+ 
+ const next=()=>zones.slice(index+1).concat(zones.slice(0,index+1)).find(x=>!done(x)&&x.id!==z.id)
+ function refresh(){
+ if(!z)return
+ const n=count(),hit=done(z)
+ score.textContent=n+' / 8'
+ by('route-map').setAttribute('aria-label','Карта экспедиции. Восстановлено '+n+' из 8')
+ by('dots').innerHTML=zones.map((x,i)=>'<i class="'+(done(x)?'achieved':i===index?'here':'')+'"></i>').join('')
+ document.querySelectorAll('[data-scene]').forEach(a=>a.classList.toggle('achieved',!!read(key+a.dataset.scene)))
+ const fallback=index===0?'Прослушайте вступление, прочитайте текст или пройдите задание.':'Выполните задание или изучите раздел в удобном формате.'
+ by('award').textContent=hit?'✓ Фрагмент восстановлен · '+(methodNames[hit.reason]||'Экспедиция'):fallback
+ const target=next()
+ by('continue42').hidden=!target&&!!hit
+ by('continue42').textContent=target?'Далее · '+target.title+' →':'Вернуться к заданию ↑'
+ const diploma=by('diploma')
+ if(n===8&&!diploma.children.length){
+ diploma.innerHTML='<h2>Архив восстановлен</h2><p>Экспедитор, восемь фрагментов снова вместе. От камней очага до клейма мастера вы проследили, как люди учились сохранять тепло. Какая печь запомнилась вам больше всего?</p><button id="listenEnd">Озвучить финал</button>'
+ narrate(by('listenEnd'),diploma.querySelector('p').textContent)
+ const [c,save]=souvenir(number);diploma.append(c)
+ insert(diploma,'beforeend','<button id="save42">Сохранить свидетельство</button>');by('save42').onclick=save
+ if(navigator.share){insert(diploma,'beforeend','<button id="share42">Поделиться</button>');by('share42').onclick=()=>c.toBlob(blob=>{const files=[new File([blob],'archive.png',{type:'image/png'})];navigator.share(navigator.canShare?.({files})?{files}:{title:'Архив огня',url:museum+'/zhivaya-pech-ar?scene=archive-fire'}).catch(()=>{})})}
+ }
+ }
+ function qualify(reason,value){
+ if(done(z))return
+ write(key+z.id,{zone:z.id,reason,value,time:Date.now()})
+ record('section_qualified',z.id,reason,value);refresh()
+ if(count()===8)record('expedition_complete',z.id)
+ }
+ insert(by('route-end'),'afterbegin','<details class="rules42"><summary>Как получить фрагмент?</summary><p>Достаточно одного способа. Завершите задание, прослушайте 90% записи или изучите 80% текста за 30 секунд и дольше. В 3D исследуйте объект 20 секунд, например вращайте его и открывайте метки. В белой печи можно найти все пять узлов сканера.</p><p>Каждый из восьми разделов учитывается один раз. В конце вас ждёт свидетельство.</p></details>')
+ by('route-map').onclick=()=>{if(count()===8)by('diploma').scrollIntoView();else by('zone-menu-trigger').click()}
+ by('challenge').onclick=()=>box.scrollIntoView({block:'start'})
+ by('continue42').onclick=()=>{let target=next();if(target){go(target.id);top()}else box.scrollIntoView()}
+ addEventListener('storage',refresh);addEventListener('route-sync',refresh)
+ by('zone-select').addEventListener('change',top)
+ document.addEventListener('click',e=>{if(e.target.closest('[data-scene]'))requestAnimationFrame(top)})
+ function narrate(button,text){
+ if(!window.speechSynthesis){button.hidden=true;return}
+ const label=button.textContent
+ button.onclick=()=>{speechSynthesis.cancel();if(button.dataset.talking){delete button.dataset.talking;button.textContent=label;return}
+ audio.pause();let u=new SpeechSynthesisUtterance(text);u.lang='ru-RU';button.dataset.talking='1';button.textContent='Остановить чтение'
+ u.onend=u.onerror=()=>{delete button.dataset.talking;button.textContent=label};speechSynthesis.speak(u)}
+ }
+ function sync(zone){
+ if(zone.id===z?.id)return
+ window.speechSynthesis?.cancel()
+ z=zone;index=zones.indexOf(z);activeMs=reading=lastAction=0;kinds=new Set();paragraphs=new Set();startTime=performance.now();lastRead=performance.now()
+ restored=completed=false;played=read(key+'played:'+z.id,[])
+ by('dock42').hidden=true
+ by('extra42')?.remove()
+ if(['kurnaya','ugol-pechnika'].includes(z.id)){
+ const words=index===3?['Экспедитор, посмотрите на пространство между устьем печи и потолком. У курной печи нет трубы, соединённой с топкой. Во время топки дым поднимается в избу и собирается наверху.','В доме Елизарова сохранились следы отверстия в потолке. Через него дым мог выходить наружу. При восстановлении дома музейным специалистам пришлось искать подсказки в других постройках.','Рассмотрите полки вдоль стен. А теперь спуститесь к четырём проекциям. Попробуйте определить, что появилось раньше — каменная засыпка или форма свода.']:['Экспедитор, перед вами две печи. Сравните их очертания. В разрезе можно проследить, куда уходит дым и каким путём тепло передаётся кирпичу.','Теперь откройте коллекцию инструментов. Деревянная форма задаёт очертания будущего кирпича. Клеймо оставляет на нём знак. Заслонка пригодится уже после кладки.','Представьте, что ваш кирпич нашли через сто лет. Какой знак помог бы узнать, кто его сделал? В мастерской ниже можно оставить оттиск и сохранить его на память.']
+ insert(by('guide-head'),'beforeend','<div id="extra42"><button>Озвучить текст на устройстве</button><details><summary>Читать текст</summary>'+words.map(w=>'<p>'+w+'</p>').join('')+'</details></div>')
+ narrate(by('extra42').querySelector('button'),words.join(' '))
+ }
+ mission(box,index,number,()=>{record('game_complete',z.id);qualify('game',1)})
+ if(!visited.size)record('guide_start',z.id)
+ changedModel=false;visited.add(z.id);record('section_open',z.id);refresh()
+ }
+ addEventListener('scan-complete',()=>{if(z.id==='belaya')qualify('scan',5)})
+ // The union of played ranges survives pauses, reloads and backwards seeks.
+ function sample(){
+ if(!z||!restored||!Number.isFinite(audio.duration)||audio.duration<=0)return
+ let all=played.slice()
+ for(let i=0;i<audio.played.length;i++)all.push([audio.played.start(i),audio.played.end(i)])
+ played=[]
+ for(let pair of all.sort((a,b)=>a[0]-b[0])){
+ let prev=played.at(-1);if(prev&&pair[0]<=prev[1])prev[1]=Math.max(prev[1],pair[1]);else played.push(pair.slice())}
+ write(key+'played:'+z.id,played)
+ const ratio=played.reduce((s,[a,b])=>s+b-a,0)/audio.duration
+ let quarter=Math.floor(ratio*4)
+ if(quarter>lastQuarter){lastQuarter=quarter;record('audio_progress',z.id,'',quarter*25)}
+ if(ratio>=.9)qualify('audio',ratio*100)
+ if(ratio>=.99&&!completed){completed=true;record('audio_complete',z.id,'',ratio*100)}
+ write(key+'resume:'+z.id,audio.ended?0:audio.currentTime)
+ }
+ audio.addEventListener('loadedmetadata',()=>{let t=read(key+'resume:'+z.id,0);if(!restored&&t>1&&t<audio.duration-1)audio.currentTime=t;restored=true})
+ let lastQuarter=0
+ audio.addEventListener('emptied',()=>{lastQuarter=0})
+ audio.addEventListener('pause',()=>{if(restored&&!audio.ended&&audio.currentTime>0)record('audio_pause',z.id,'',audio.currentTime)})
+ audio.addEventListener('timeupdate',sample);audio.addEventListener('ended',sample)
+ audio.addEventListener('playing',()=>{
+ const conn=navigator.connection
+ if(conn&&!conn.saveData&&conn.effectiveType==='4g'&&conn.downlink>=5&&!read('pech:lite',false)&&!read('pech:hq',false)){
+ const f=['kamenka-mobile-v1','glinobitnaya-mobile-v1','kurnaya-mobile-v2','belaya-folk-fabric-v2','gollandka-mobile-v1','burzhuyka-mobile-v1','ugol-pechnika-mobile-v1'][index]
+ const from=z
+ setTimeout(()=>{if(f&&from===z&&!audio.paused&&!document.hidden&&!document.querySelector('model-viewer[src]:not([loaded])')){
+ const hint=document.createElement('link');hint.rel='prefetch';hint.href=new URL('assets/fast/'+f+'.glb',import.meta.url);document.head.append(hint)
+ }},10000)}
+ window.speechSynthesis?.cancel();if(!audio.dataset.started){record('audio_start',z.id);audio.dataset.started='1'}})
+ audio.addEventListener('emptied',()=>delete audio.dataset.started)
+ insert(document.body,'beforeend','<aside id="dock42" hidden><button aria-label="Назад на 10 секунд">−10</button><button></button><output></output><button aria-label="Вперёд на 10 секунд">+10</button><button aria-label="Скорость воспроизведения">1×</button></aside>')
+ const dock=by('dock42'),[back,toggle,forward,rate]=dock.querySelectorAll('button')
+ back.onclick=()=>audio.currentTime=Math.max(0,audio.currentTime-10)
+ forward.onclick=()=>audio.currentTime=Math.min(audio.duration,audio.currentTime+10)
+ toggle.onclick=()=>by('audio-guide-toggle').click()
+ const rates=[1,1.25,1.5,2,.75]
+ rate.onclick=()=>{audio.playbackRate=rates[(rates.indexOf(audio.playbackRate)+1)%rates.length];audio.defaultPlaybackRate=audio.playbackRate;rate.textContent=audio.playbackRate+'×'}
+ let start=0,end=innerHeight
+ addEventListener('message',e=>{if(e.source===parent&&e.origin===museum&&e.data?.type==='pech-ar:viewport'){start=e.data.start;end=e.data.end;dock.style.top=(end-68)+'px'}})
+ function visible(e){
+ if(!e?.getClientRects().length||document.hidden)return false
+ let r=e.getBoundingClientRect(),a=parentGuide?start:0,b=parentGuide?end:innerHeight
+ return Math.min(r.bottom,b)-Math.max(r.top,a)>=Math.min(80,r.height*.5)}
+ function action(kind,v){
+ if(!v?.loaded||!visible(v))return
+ kinds.add(kind);lastAction=performance.now()
+ }
+ const cameras=new WeakMap(),loads=new WeakMap()
+ const watch=new MutationObserver(changes=>{for(let m of changes){if(m.target.localName==='model-viewer'&&m.target.hasAttribute('src'))loads.set(m.target,performance.now())}})
+ watch.observe(document.body,{subtree:true,attributes:true,attributeFilter:['src']})
+ let changedModel=false
+ document.addEventListener('change',e=>{if(e.target.matches('.glina-model-select')&&e.target.closest('section')?.getClientRects().length)changedModel=true},true)
+ document.addEventListener('camera-change',e=>{
+ let v=e.target;if(e.detail?.source!=='user-interaction'||!v.getCameraOrbit)return
+ let o=v.getCameraOrbit(),p=cameras.get(v);cameras.set(v,o)
+ if(p&&Math.abs(o.radius-p.radius)>.001)action('zoom',v)
+ if(p&&Math.abs(o.theta-p.theta)+Math.abs(o.phi-p.phi)>.001)action('rotate',v)
+ },true)
+ document.addEventListener('click',e=>{const pin=e.target.closest('.exhibit-hotspot')
+ if(pin&&e.isTrusted){action('pin-'+pin.slot,pin.closest('model-viewer'));record('hotspot_open',z.id)}
+ },true)
+ document.addEventListener('ar-status',e=>{if(e.detail?.status==='session-started')record('ar_start',z.id)},true)
+ document.addEventListener('load',e=>{if(e.target.localName==='model-viewer'&&e.target.loaded){record('model_loaded',z.id,'',performance.now()-(loads.get(e.target)??startTime));if(changedModel&&e.target.id!=='viewer'){action('switch',e.target);changedModel=false}cameras.set(e.target,e.target.getCameraOrbit())}},true)
+ document.addEventListener('error',e=>{if(e.target.localName==='model-viewer')record('model_error',z.id)},true)
+ setInterval(()=>{
+ if(!z)return
+ let now=performance.now(),dt=Math.min(500,now-lastRead);lastRead=now
+ if(lastAction&&now-lastAction<3000&&[...document.querySelectorAll('model-viewer')].some(v=>v.loaded&&visible(v)))activeMs+=dt
+ if(activeMs>=20000&&kinds.size>=2)qualify('model',activeMs/1000)
+ const ps=[...document.querySelectorAll('#audio-note p,#extra42 details p')].filter(p=>p.getClientRects().length)
+ let seen=false
+ ps.forEach((p,i)=>{if(visible(p)){paragraphs.add(i);seen=true}})
+ if(seen)reading+=dt
+ if(ps.length&&reading>=30000&&paragraphs.size>=ps.length*.8)qualify('text',reading/1000)
+ dock.hidden=!audio.getAttribute('src')||!Number.isFinite(audio.duration)||audio.ended||!!document.querySelector('dialog[open]')||!!audio.error
+ if(!dock.hidden){
+ const texts=[...note.querySelectorAll('p')]
+ if(!note.hidden&&texts.length){
+ let remaining=audio.currentTime/audio.duration*texts.reduce((n,p)=>n+p.textContent.length,0)
+ for(const p of texts){const current=remaining>=0&&remaining<p.textContent.length;p.classList.toggle('reading42',current);remaining-=p.textContent.length}
+ }
+ toggle.textContent=audio.paused?'Пуск':'Пауза';dock.querySelector('output').textContent=Math.floor(audio.currentTime/60)+':'+String(Math.floor(audio.currentTime%60)).padStart(2,'0')}
+ },300)
+ return {sync,sample}
+}
+
+
+export function preview42(view,url){
+ const jpg=new URL('assets/posters/'+url.split('/').pop().split('?')[0].replace('.glb','.jpg'),import.meta.url).href
+ view.style.setProperty('--still','url("'+jpg+'")')
+ if(read('pech:lite',false)){view.setAttribute('poster',jpg);view.setAttribute('aria-label','Изображение · '+(view.alt||'экспонат'));return true}
+ view.removeAttribute('poster');return false
+}
+function modes(){
+ const lite=by('lite42'),offline=by('offline42'),status=by('cache42')
+ lite.checked=read('pech:lite',false)
+ insert(lite.parentElement,'afterend','<label><input id="hq42" type="checkbox"> 3D с высокой детализацией</label>')
+ by('hq42').checked=read('pech:hq',false)
+ by('hq42').disabled=lite.checked
+ by('hq42').onchange=()=>{write('pech:hq',by('hq42').checked);location.reload()}
+ document.body.classList.toggle('lite42',lite.checked)
+ lite.onchange=()=>{write('pech:lite',lite.checked);location.reload()}
+ if(!standalone){const a=document.createElement('a');a.textContent='Открыть гид для сохранения';a.target='_blank';a.rel='noopener';a.href=new URL('archive-fire/',import.meta.url).href;a.style.color='#f1c99a';offline.replaceWith(a);return}
+ if(!('serviceWorker' in navigator)){offline.hidden=true;return}
+ // Register only after opt-in. The containing museum page still needs a connection.
+ offline.onclick=async()=>{
+ offline.disabled=true
+ try{
+ const reg=await navigator.serviceWorker.register(new URL('guide-sw.js',import.meta.url))
+ await navigator.serviceWorker.ready
+ const channel=new MessageChannel()
+ channel.port1.onmessage=({data})=>{status.textContent=data.text;if(data.done)offline.disabled=false}
+ status.textContent='Готовим тексты, задания, изображения и записи…'
+ reg.active.postMessage('pack',[channel.port2])
+ }catch{status.textContent='Сохранение недоступно. Откройте гид в отдельной вкладке.';offline.disabled=false}
+ }
+}
+
+
+export function fastURL(url){
+ if(!url.endsWith('.glb')||read('pech:hq',false))return url
+ return new URL('assets/fast/'+url.split('/').pop(),import.meta.url).href
+}
+

@@ -435,3 +435,80 @@ h1,h2,.button,.zone-menu-options button,.model-trigger{overflow-wrap:anywhere;te
 .glina-collection-heading h2,.stove-scan-head h2,.doll-description h2,.visitor-feedback h2,.audio-note-text h2{font-size:clamp(19px,5.6vw,24px)}
 .model-trigger,.model-picker .zone-menu-options button,.audio-preview .audio-preview-button,.audio-preview .audio-note-open,.archive-instruction-open,.archive-next{font-size:14px}
 }
+
+/* Journal, missions and portable playback controls */
+:is(#journey,#extra42,#quest,#route-end,#dock42) button,#journey summary,#extra42 summary{font:500 14px/1.45 var(--mono);cursor:pointer;color:var(--sepia-bright);border:1px solid var(--sepia-line);padding:11px 14px;min-height:44px;background:#28282b;border-radius:16px;white-space:normal;overflow-wrap:anywhere;letter-spacing:normal}
+:is(#journey,#extra42,#quest,#route-end,#dock42) button:focus-visible{outline:2px solid #fff}
+#quest .begin,#route-end #continue42,#quest button:hover:enabled,#journey #challenge:hover{background:#e8c49b;color:#1c1c20}
+#journey,#quest,#route-end,#extra42{max-width:660px;width:100%;margin:16px auto;display:grid;gap:12px;min-width:0}
+#journey{grid-template-columns:1fr auto;gap:6px;align-items:center;margin:10px auto 22px}
+#journey #route-map{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:6px;background:#222327}
+#journey #challenge,#journey summary{font-size:12px;padding:10px;text-align:center}
+#settings42[open]{grid-column:1/-1}
+#settings42 label{display:block;padding:18px 0 0}
+#settings42 input{width:20px;height:20px;vertical-align:middle;accent-color:#edcfab}
+#dots{display:flex;gap:clamp(3px,1vw,8px)}
+#dots i{width:clamp(8px,2.4vw,14px);aspect-ratio:1;border:1px solid #c9ab87;border-radius:50%}
+#dots .here{box-shadow:0 0 0 2px #c9ab8755;background:#89633d}
+#dots .achieved{background:#f8d7af}
+[data-scene].achieved::after{content:" ✓";margin-left:auto;color:#f1d0a6}
+#quest,#route-end{padding:clamp(14px,4vw,28px);border:1px solid var(--sepia-line);border-radius:20px;background:#202125;scroll-margin-top:20px}
+#quest h2,#route-end h2{color:#fff3e6;font-size:clamp(21px,5vw,29px);line-height:1.18;margin:0}
+#quest small,#route-end small{color:#efc697;text-transform:uppercase;letter-spacing:.1em;font-size:11px}
+:is(#journey,#extra42,#quest,#route-end) p{font:16px/1.55 Literata,Georgia,serif;color:#f7ecdd;margin:4px 0 10px}
+#quest .result,#route-end #award{color:#f5d0a6}
+#quest :is(.lab,.more,.result):empty,#journey p:empty,#diploma:empty{display:none}
+#quest :is(.lab,.more),#diploma,#extra42 details[open]{display:grid;gap:10px}
+#quest img{display:block;margin:auto;max-width:100%;max-height:200px;border-radius:12px}
+#quest .parts,#quest .pipes{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#quest .parts button{font-size:13px;padding:7px}
+#quest .parts img{max-height:130px}
+#quest button:disabled{opacity:.63;cursor:default}
+#quest .pipes{grid-template-columns:repeat(3,1fr);gap:2px}
+#quest .pipes button,.tiles{font:46px/1 monospace;padding:6px;text-align:center;min-height:68px;transition:background .3s}
+#quest .pipes .hot{background:#fdbc73;color:#321b0c;opacity:1}
+#quest .levels{display:flex;gap:4px;height:100px;align-items:end;background:linear-gradient(#c4574422 28%,#4a7b5622 28% 87%,#c4574422 87%)}
+#quest .levels i{flex:1;background:#e6bc8d;border-radius:6px 6px 0 0}
+#quest input{display:block;width:100%;accent-color:#e4b889;min-height:38px}
+#quest .sample{height:92px;margin:10px 20%;border-radius:34% 26% 12% 9%;background:radial-gradient(ellipse at 40% 0,#e6a679,#7c3827);transform-origin:bottom;transition:transform .18s}
+#quest .crack:after{content:'';display:block;width:100%;height:100%;background:#492214;clip-path:polygon(48% 0,58% 35%,45% 60%,51% 99%,39% 61%,52% 36%)}
+#quest .cave{position:relative;aspect-ratio:5/4;background:center/contain no-repeat;border-radius:12px}
+#quest .cave button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;width:44px;background:#222935dd;color:white;border:2px solid #f6cc92}
+#quest .cave button:disabled{background:#fbc47e;color:#171719}
+#dock42{position:fixed;inset:auto 0 max(8px,env(safe-area-inset-bottom));margin:auto;z-index:90;max-width:min(96%,480px);width:max-content;background:#202125f7;box-shadow:0 4px 28px #0007;border:1px solid #bc9567;border-radius:20px;display:flex;gap:4px;padding:5px;align-items:center}
+#dock42 button,#dock42 output{font-size:12px;padding:6px;min-width:42px}
+#dock42 button:nth-child(2){background:#eac092;color:#191a1f}
+body.pech-embedded #dock42{position:absolute;bottom:auto;top:var(--embed-toast-top,90vh)}
+body:has(#dock42:not([hidden])) main{padding-bottom:90px}
+#dock42[hidden],#quest [hidden],#route-end [hidden],#extra42 [hidden],#journey [hidden]{display:none!important}
+#extra42 summary{text-align:center}
+#extra42 p{margin:12px auto}
+#settings42 p{font-size:14px}
+.lite42 :is(.model-loading,.viewer-bottom,.viewer-error,.glina-ar,#ar-launch,#reset-camera,.viewer-top button,.stove-scan-3d,.glina-load-status){display:none!important}
+.lite42 model-viewer{pointer-events:none}
+.lite42 model-viewer:not([loaded]),model-viewer:not([loaded]){background:var(--still,none) center/contain no-repeat}
+.stove-scan-field.thermal:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 32% 28% at 50% 65%,#fff19cdd,#eb5229bb 48%,transparent),radial-gradient(ellipse 13% 38% at 76% 43%,#ed913f99,transparent);mix-blend-mode:screen}
+#heat42{width:100%;margin-top:8px}
+.visitor-feedback{padding-block:18px}
+.visitor-feedback h2{font-size:19px}
+
+
+#quest .pipes button{padding:0;display:grid;place-items:stretch;color:#ebc196}
+#quest .pipes svg{display:block;width:100%;height:clamp(60px,19vw,84px)}
+#quest .pipes .hot{color:#3f2714}
+#journey summary{list-style:none}
+#journey summary::after{content:" ⌄"}
+#journey details[open] summary::after{content:" ⌃"}
+#quest .cave button{padding:0}
+#quest .lab>button:enabled:active{background:#e8c49b;color:#1c1c20}
+@media (hover:none){#quest button:hover:enabled:not(.begin,.hot){background-color:#28282b;color:#f7d8ac}}
+@media (max-width:360px){#journey #route-map{font-size:11px;padding-inline:9px}#journey #challenge,#journey summary{font-size:11px;padding-inline:6px}}
+
+
+#route-end .rules42 summary{font:13px/1.5 var(--mono);cursor:pointer;padding:12px 0;color:#e8c89f}
+.audio-note-text p.reading42{border-left:2px solid #e8bc90;padding-left:12px;background:#d3a76210}
+#quest .cave button:disabled{opacity:.9}
+#journey #settings42[open] label{font-size:14px}
+#journey #settings42[open] p{font-size:14px}
+#journey #settings42[open] label:has(#hq42:disabled){opacity:.6}
+#heat42[aria-pressed=true]{background:#e8bc90;color:#222}

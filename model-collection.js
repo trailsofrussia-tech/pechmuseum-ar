@@ -1,3 +1,4 @@
+import {preview42} from './journey.js?v=42';
 import {ensureViewer,showPoster,createRetry} from './viewer-support.js';
 export function createModelCollection({zone,prefix,title,eyebrow,models,assetDirectory,filePrefix,orbit='0deg 75deg auto',localURL,createHotspots,after=document.getElementById('experience')}) {
   const section=document.createElement('section');
@@ -60,6 +61,7 @@ export function createModelCollection({zone,prefix,title,eyebrow,models,assetDir
     modelURL=src;
     retryPlan.cancel(!force);
     try{
+      if(preview42(viewer,src)){viewer.removeAttribute('src');return;}
       await ensureViewer();
       if(token!==request||!active)return;
       resetCamera();
