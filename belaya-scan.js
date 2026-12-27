@@ -27,6 +27,10 @@ export function createBelayaScan({localURL}) {
   const mask=document.createElement('canvas');mask.width=mask.height=SIZE;const m=mask.getContext('2d');
   let cut=null, ready=false, loading=false, active=false, pointer=null, last=null, raf=0, full=false, viewer=null, modelKind='exterior', modelSequence=0;
   const scanRetry=createRetry();
+  const heat=document.createElement('button');heat.id='heat42';heat.className='button secondary';heat.textContent='Тепловая карта';heat.setAttribute('aria-pressed','false');
+  const legend=document.createElement('p');legend.textContent='Условная схема. Светлое пятно — очаг, оранжевая полоса — путь горячих газов. Температура не измерялась.';legend.hidden=true
+  heat.onclick=()=>{const on=field.classList.toggle('thermal');legend.hidden=!on;heat.setAttribute('aria-pressed',String(on));heat.textContent=on?'Выключить карту':'Тепловая карта'}
+  q('.stove-scan-info').append(heat,legend)
   const found=new Set();
   const buttons=NODES.map((node,i)=>{
     const button=document.createElement('button');button.type='button';button.className='stove-scan-node';button.textContent=`${String(i+1).padStart(2,'0')} · ${node.name}`;button.setAttribute('aria-pressed','false');button.disabled=true;controls.append(button);
@@ -37,7 +41,7 @@ export function createBelayaScan({localURL}) {
   function clipStove(){ctx.beginPath();STOVE.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.clip();}
   function render(){raf=0;if(!ready)return;ctx.clearRect(0,0,SIZE,SIZE);ctx.save();clipStove();ctx.drawImage(cut,-50,-100,SIZE*1.1,SIZE*1.1);ctx.restore();ctx.globalCompositeOperation='destination-in';ctx.drawImage(mask,0,0);ctx.globalCompositeOperation='source-over';}
   function queue(){if(!raf)raf=requestAnimationFrame(render);}
-  function discover(i,explicit=false){const added=!found.has(i);found.add(i);buttons[i].button.setAttribute('aria-pressed','true');buttons[i].marker.hidden=false;if(added||explicit){detail.textContent=`${NODES[i].name}. ${NODES[i].body}`;detail.hidden=false;}if(added){update();try{if(navigator.vibrate)navigator.vibrate(18)}catch{}}}
+  function discover(i,explicit=false){const added=!found.has(i);found.add(i);buttons[i].button.setAttribute('aria-pressed','true');buttons[i].marker.hidden=false;if(added||explicit){detail.textContent=`${NODES[i].name}. ${NODES[i].body}`;detail.hidden=false;}if(added){if(found.size===NODES.length)window.dispatchEvent(new Event('scan-complete'));update();try{if(navigator.vibrate)navigator.vibrate(18)}catch{}}}
   function brush(x1,y1,x2,y2){m.fillStyle=m.strokeStyle='#fff';m.lineWidth=RADIUS*2;m.lineCap='round';m.lineJoin='round';m.beginPath();m.moveTo(x1,y1);m.lineTo(x2,y2);m.stroke();m.beginPath();m.arc(x2,y2,RADIUS,0,Math.PI*2);m.fill();
     const vx=x2-x1,vy=y2-y1,d=vx*vx+vy*vy;
     for(let i=0;i<NODES.length;i++){if(found.has(i))continue;const node=NODES[i],t=d?Math.max(0,Math.min(1,((node.x-x1)*vx+(node.y-y1)*vy)/d)):0;if(Math.hypot(node.x-(x1+t*vx),node.y-(y1+t*vy))<RADIUS*.85)discover(i);}

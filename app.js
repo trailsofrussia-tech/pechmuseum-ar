@@ -1,7 +1,8 @@
+import {createJourney,preview42,fastURL} from './journey.js?v=42';
 import {ensureViewer,showPoster,createRetry} from './viewer-support.js';
 import {toSVG} from './vendor/qr-local.js';
 const APP_BASE=new URL('.',import.meta.url);
-const localURL=p=>new URL(p.replace(/^\//,''),APP_BASE).href;
+const localURL=p=>fastURL(new URL(p.replace(/^\//,''),APP_BASE).href);
 import {ZONES} from './zones.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
 import {SCENES} from './scene-data.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
 import {createCollectionChoosers,getCollectionModel} from './burzhuyka-collection.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
@@ -201,6 +202,7 @@ function setupNavigation(){
 function syncNavigation(z){document.querySelectorAll('[data-scene]').forEach(a=>{if(a.dataset.scene===z.id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});$('zone-select').value=z.id;zoneMenuButton.textContent=z.number+' · '+z.title;zoneMenuButton.setAttribute('aria-label','Выбрать раздел: '+z.title);for(const a of document.querySelectorAll('a[href*="#"]')){const hash=new URL(a.href,location.href).hash;if(hash)a.href=location.pathname+location.search+hash;}document.title=z.title+' · Живая печь';}
 function stopAnimation(){if(typeof viewer.pause==='function'){viewer.pause();viewer.currentTime=0;}}
 async function selectScene(id,writeURL=true,requestedModel,retry=false){
+ journey.sample();
  const zone=getZone(id)||ZONES[0];id=zone.id;const sequence=++loadSequence;stopAnimation();mainRetry.cancel(!retry);current=id;modelReady=false;exhibitHotspots.reset();
  $('ar-launch').disabled=$('reset-camera').disabled=true;
  $('viewer-error').hidden=true;
@@ -209,7 +211,7 @@ async function selectScene(id,writeURL=true,requestedModel,retry=false){
  if(writeURL){const url=new URL(zonePath(id),location.origin);if(variant&&variant.id!=='interior')url.searchParams.set('model',variant.id);history.pushState({scene:id,model:variant?.id},'',url.pathname+url.search);}
  guideHead.hidden=id==='archive-fire';
  guideHead.querySelector('h1').textContent=zone.title;
- syncNavigation(zone);collectionChooser.sync(id,variant);syncPeriod(id,variant);audioGuide.sync(id);archiveInstruction.sync(id);belayaScan.sync(id);glinobitnayaCollection.sync(id);foodCollection.sync(id);bruniquel.sync(id);stages.sync(id);syncPickers.forEach(sync=>sync());
+ syncNavigation(zone);journey.sync(zone);collectionChooser.sync(id,variant);syncPeriod(id,variant);audioGuide.sync(id);archiveInstruction.sync(id);belayaScan.sync(id);glinobitnayaCollection.sync(id);foodCollection.sync(id);bruniquel.sync(id);stages.sync(id);syncPickers.forEach(sync=>sync());
  const s=SCENES[id],hasModel=Boolean(s?.model),audioOnly=id==='archive-fire';
  document.body.classList.toggle('archive-mode',audioOnly);
  $('empty-zone').hidden=hasModel||audioOnly;for(const key of ['experience','route-banner'])$(key).hidden=key==='experience'?!(hasModel||audioOnly):!hasModel;
@@ -227,6 +229,7 @@ async function selectScene(id,writeURL=true,requestedModel,retry=false){
  $('loading-label').textContent='Готовим 3D-модель…';
 
  try{
+   if(preview42(viewer,selectionURL)){clearSource();return;}
    await ensureViewer();
    if(sequence!==loadSequence)return;
    viewer.cameraOrbit=selection.orbit;viewer.cameraTarget=selection.target;viewer.alt=selection.alt;viewer.setAttribute('aria-label',selection.alt);const reuseLoadedModel=viewer.src===selectionURL&&viewer.hasAttribute('loaded');if(!reuseLoadedModel)viewer.removeAttribute('loaded');viewer.removeAttribute('ios-src');viewer.setAttribute('ar-scale',variant?.scaleStatus==='estimated'?'fixed':'auto');viewer.setAttribute('min-camera-orbit','auto 25deg '+(id==='belaya'?'0.04m':variant&&variant.id!=='interior'?'auto':'2.4m'));viewer.setAttribute('max-camera-orbit','auto 87deg '+(id==='belaya'?'0.42m':variant&&variant.id!=='interior'?'auto':'8m')); // Quick Look exports a correctly typed USDZ Blob.
@@ -274,7 +277,7 @@ $('ar-launch').addEventListener('click',async()=>{
  if(!viewer.canActivateAR)return unavailableAR();
  try{await viewer.activateAR()}catch{if(sequence===loadSequence)unavailableAR()}
 });
-setupNavigation();selectScene(routeZone(),false);
+document.querySelector('link[rel=icon]').href=localURL('assets/mark.svg');setupNavigation();
 
 // Feedback is a visitor-reviewed email draft; the exhibition does not send or store it.
 function setupVisitorFeedback(){
@@ -335,3 +338,5 @@ function setupVisitorFeedback(){
  });
 }
 setupVisitorFeedback();
+
+const journey=createJourney(ZONES,selectScene);selectScene(routeZone(),false);
