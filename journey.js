@@ -44,7 +44,7 @@ function record(action,zone,reason='',value=0){
 if(api){addEventListener('online',flush);setInterval(flush,5000)}
 export function createJourney(zones,go){
  const nav=document.querySelector('.zone-navigation'),feedback=document.querySelector('.visitor-feedback')
- insert(nav,'afterend','<section id="journey"><button id="route-map" aria-label="Карта экспедиции"><span>Экспедиция</span><span id="dots"></span><strong id="score"></strong></button><button id="challenge">К заданию ↓</button><details id="settings42"><summary>Настройки</summary><label><input id="lite42" type="checkbox"> Только изображения</label><p>Без 3D и AR. Задания и тексты остаются доступны.</p><button id="offline42">Сохранить маршрут без 3D</button><p id="cache42" role="status"></p></details></section>')
+ insert(nav,'afterend','<section id="journey"><button id="route-map" aria-expanded="false" aria-controls="passport43"><span>Паспорт ⌄</span><span id="dots"></span><strong id="score"></strong></button><section hidden id="passport43" aria-label="Паспорт экспедитора"></section><button id="challenge">К заданию ↓</button><details id="settings42"><summary>Настройки</summary><label><input id="lite42" type="checkbox"> Только изображения</label><p>Без 3D и AR. Задания и тексты остаются доступны.</p><button id="offline42">Сохранить маршрут без 3D</button><p id="cache42" role="status"></p></details></section>')
  insert(feedback,'beforebegin','<section class="quest" id="quest"></section><section id="route-end"><p id="award" role="status"></p><button id="continue42"></button><div id="diploma"></div></section>')
  modes()
  const audio=by('exhibit-audio'),note=by('audio-note'),box=by('quest'),score=by('score')
@@ -58,7 +58,7 @@ export function createJourney(zones,go){
  if(!z)return
  const n=count(),hit=done(z)
  score.textContent=n+' / 8'
- by('route-map').setAttribute('aria-label','Карта экспедиции. Восстановлено '+n+' из 8')
+ drawPassport(n)
  by('dots').innerHTML=zones.map((x,i)=>'<i class="'+(done(x)?'achieved':i===index?'here':'')+'"></i>').join('')
  document.querySelectorAll('[data-scene]').forEach(a=>a.classList.toggle('achieved',!!read(key+a.dataset.scene)))
  const fallback=index===0?'Прослушайте вступление, прочитайте текст или пройдите задание.':'Выполните задание или изучите раздел в удобном формате.'
@@ -82,7 +82,34 @@ export function createJourney(zones,go){
  if(count()===8)record('expedition_complete',z.id)
  }
  insert(by('route-end'),'afterbegin','<details class="rules42"><summary>Как получить фрагмент?</summary><p>Достаточно одного способа. Завершите задание, прослушайте 90% записи или изучите 80% текста за 30 секунд и дольше. В 3D исследуйте объект 20 секунд, например вращайте его и открывайте метки. В белой печи можно найти все пять узлов сканера.</p><p>Каждый из восьми разделов учитывается один раз. В конце вас ждёт свидетельство.</p></details>')
- by('route-map').onclick=()=>{if(count()===8)by('diploma').scrollIntoView();else by('zone-menu-trigger').click()}
+ const passport=by('passport43'),trigger=by('route-map')
+ const ranks=[[0,'Новобранец'],[1,'Наблюдатель'],[3,'Исследователь'],[5,'Экспедитор'],[8,'Хранитель архива']]
+ const emblem='<svg viewBox="0 0 100 100" width="72" height="72" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="50" cy="50" r="44" stroke-dasharray="1 4.12" stroke-width="4"/><path d="M50 11 84 30V70L50 89 16 70V30Z M50 15V22 M50 78V85 M18 50H25 M75 50H82"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M48 23C55 43 23 48 36 66Q50 81 64 66Q76 56 63 39Q64 49 58 51Q62 34 48 23 M50 49Q52 55 56 60A7 7 0 1 1 44 60Z"/></svg>'
+ function drawPassport(n){
+   const [,title]=ranks.filter(([v])=>v<=n).pop(),nextRank=ranks.find(([v])=>v>n)
+   trigger.setAttribute('aria-label','Паспорт экспедитора. '+title+'. Восстановлено '+n+' из 8')
+   passport.innerHTML='<header>'+emblem+'<div><small>ЭКСПЕДИЦИЯ № <span></span></small><h2>'+title+'</h2></div></header>'+
+   '<p>'+(nextRank?'До звания «'+nextRank[1]+'» осталось собрать '+(nextRank[0]-n)+((nextRank[0]-n)===1?' фрагмент.':' фрагмента.'):'Все восемь фрагментов собраны. Архив восстановлен.')+'</p>'+
+   '<div class="stamps">'+zones.map((x,i)=>'<button class="'+(done(x)?'collected':'')+'" data-stop="'+i+'" '+(i===index?'aria-current="step"':'')+'><span>'+x.number+' · '+x.title+'</span><small>'+(done(x)?'✓ '+(methodNames[done(x).reason]||'Собрано'):'Исследовать →')+'</small></button>').join('')+'</div>'+
+   '<button class="leave">'+(n===8?'Открыть свидетельство':'Свернуть паспорт ↑')+'</button>'
+   passport.querySelector('header span').textContent=number
+ }
+ trigger.onclick=()=>{
+   passport.hidden=!passport.hidden
+   trigger.setAttribute('aria-expanded',String(!passport.hidden))
+   if(!passport.hidden)by('settings42').open=false
+ }
+ passport.onclick=e=>{
+   const button=e.target.closest('button')
+   if(!button)return
+   trigger.click()
+   trigger.focus({preventScroll:true})
+   if(button.dataset.stop!==undefined){go(zones[+button.dataset.stop].id);top()}
+   else if(count()===8)by('diploma').scrollIntoView()
+   else trigger.scrollIntoView({block:'nearest'})
+ }
+ by('journey').addEventListener('keydown',e=>{if(e.key==='Escape'&&!passport.hidden){trigger.click();trigger.focus()}})
+
  by('challenge').onclick=()=>box.scrollIntoView({block:'start'})
  by('continue42').onclick=()=>{let target=next();if(target){go(target.id);top()}else box.scrollIntoView()}
  addEventListener('storage',refresh);addEventListener('route-sync',refresh)

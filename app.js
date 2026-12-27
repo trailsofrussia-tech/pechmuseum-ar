@@ -1,4 +1,4 @@
-import {createJourney,preview42,fastURL} from './journey.js?v=42';
+import {createJourney,preview42,fastURL} from './journey.js?v=43';
 import {ensureViewer,showPoster,createRetry} from './viewer-support.js';
 import {toSVG} from './vendor/qr-local.js';
 const APP_BASE=new URL('.',import.meta.url);
@@ -208,7 +208,7 @@ async function selectScene(id,writeURL=true,requestedModel,retry=false){
  $('viewer-error').hidden=true;
  $('load-progress').value=0;
  const variant=getCollectionModel(id,requestedModel??(!writeURL?new URL(location.href).searchParams.get('model'):null));
- if(writeURL){const url=new URL(zonePath(id),location.origin);if(variant&&variant.id!=='interior')url.searchParams.set('model',variant.id);history.pushState({scene:id,model:variant?.id},'',url.pathname+url.search);}
+ if(writeURL){const url=new URL(zonePath(id),location.origin);const via=new URL(location.href).searchParams.get('via');if(['qr','nfc','test'].includes(via))url.searchParams.set('via',via);if(variant&&variant.id!=='interior')url.searchParams.set('model',variant.id);history.pushState({scene:id,model:variant?.id},'',url.pathname+url.search);}
  guideHead.hidden=id==='archive-fire';
  guideHead.querySelector('h1').textContent=zone.title;
  syncNavigation(zone);journey.sync(zone);collectionChooser.sync(id,variant);syncPeriod(id,variant);audioGuide.sync(id);archiveInstruction.sync(id);belayaScan.sync(id);glinobitnayaCollection.sync(id);foodCollection.sync(id);bruniquel.sync(id);stages.sync(id);syncPickers.forEach(sync=>sync());

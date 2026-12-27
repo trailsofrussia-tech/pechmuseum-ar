@@ -512,3 +512,20 @@ body:has(#dock42:not([hidden])) main{padding-bottom:90px}
 #journey #settings42[open] p{font-size:14px}
 #journey #settings42[open] label:has(#hq42:disabled){opacity:.6}
 #heat42[aria-pressed=true]{background:#e8bc90;color:#222}
+
+#journey #route-map[aria-expanded=true]{border-color:#e4ba89;background:#322c28}
+#passport43{grid-column:1/-1;border-radius:20px;border:1px solid #81674b;padding:clamp(12px,4vw,24px);background:radial-gradient(ellipse at 0 0,#483729,transparent 58%),#1c1e22;color:#eec28f;min-width:0}
+#passport43 header{display:flex;align-items:center;gap:12px}
+#passport43 svg{width:clamp(50px,16vw,82px);flex:none}
+#passport43 small{font:500 11px/1.5 var(--mono);letter-spacing:.04em}
+#passport43 h2{color:#ffebd4;font:500 clamp(17px,5vw,25px)/1.2 var(--mono);margin:5px 0;letter-spacing:0;text-transform:none}
+#journey #passport43 p{font-size:14px;line-height:1.55;margin:10px 0 16px}
+#passport43 .stamps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#journey #passport43 .stamps button{display:grid;gap:6px;align-content:space-between;font-size:13px;text-align:left;padding:11px 9px;border-radius:12px;background:#1a1b1f;color:#f5e6d3}
+#journey #passport43 .stamps small{color:#cbc0b5;letter-spacing:0}
+#journey #passport43 .stamps button[aria-current]{outline:1px solid #f6d2a3;outline-offset:1px}
+#journey #passport43 .stamps button.collected{background:#393029;border-color:#967453}
+#journey #passport43 button.collected small{color:#ffd69e}
+#journey #passport43 .leave{width:100%;margin-top:14px}
+@media(max-width:359px){#journey #passport43 .stamps button{font-size:12px;padding:8px 6px}}
+#journey #passport43 header svg{width:clamp(50px,16vw,82px)!important;height:auto!important;max-width:none;flex:none}
