@@ -7,6 +7,7 @@ import re
 site = Path(sys.argv[1])
 revision = sys.argv[2]
 shutil.copyfile('graphite.css', site / 'graphite.css')
+shutil.copyfile('archive-seal.png', site / 'archive-seal.png')
 shutil.copyfile('embed-bridge.js', site / 'embed-bridge.js')
 from zipfile import ZipFile
 posters = site / 'assets' / 'posters'

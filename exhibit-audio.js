@@ -114,7 +114,7 @@ export function createExhibitAudio(recordings) {
   const archive = document.createElement('section');
   archive.id = 'archive-intro'; archive.className = 'archive-intro'; archive.hidden = true;
   archive.setAttribute('aria-labelledby', 'archive-title');
-  archive.innerHTML = '<p class="archive-index">0.0 / ВХОД В АРХИВ</p><div class="archive-emblem" aria-hidden="true"><span>✧</span><i></i><b>0.0</b></div><h1 id="archive-title">Архив огня</h1><p class="archive-caption">Начните с записи. Затем откройте разделы экспозиции.</p>';
+  archive.innerHTML = '<p class="archive-index">0.0</p><div class="archive-emblem" aria-hidden="true"><div class="archive-dial"><i></i><i></i><i></i></div></div><h1 id="archive-title">Архив огня</h1><p class="archive-caption">Начните с записи. Затем откройте разделы экспозиции.</p>';
   document.getElementById('experience').prepend(archive);
   let activeZone = '', started = false, waiting = false, failed = false, serial = 0;
   const available = () => Boolean(recordings[activeZone]);

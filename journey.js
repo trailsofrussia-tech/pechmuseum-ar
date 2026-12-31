@@ -46,7 +46,7 @@ function record(action,zone,reason='',value=0){
 if(api){addEventListener('online',flush);setInterval(flush,5000)}
 export function createJourney(zones,go){
  const nav=document.querySelector('.zone-navigation'),feedback=document.querySelector('.visitor-feedback')
- insert(nav,'afterend','<section id="journey"><button id="route-map" aria-expanded="false" aria-controls="passport43"><span>Журнал</span><span id="dots"></span><strong id="score"></strong><span aria-hidden="true" class="chevron">⌄</span></button><section hidden id="passport43" aria-label="Журнал"></section><button id="challenge">К заданию ↓</button><details id="settings42"><summary>Настройки</summary><label><input id="lite42" type="checkbox"> Только изображения</label><p>Без 3D и AR. Задания и тексты остаются доступны.</p><button id="offline42">Сохранить маршрут без 3D</button><p id="cache42" role="status"></p></details></section>')
+ insert(nav,'afterend','<section id="journey"><button id="route-map" aria-expanded="false" aria-controls="passport43"><span class="journal-name">Журнал экспедитора</span><strong id="score"></strong><span id="journal-rank"></span><span id="dots" aria-hidden="true"></span><span aria-hidden="true" class="chevron">⌄</span></button><section hidden id="passport43" aria-label="Журнал экспедитора"></section><button id="challenge">К заданию ↓</button><details id="settings42"><summary>Настройки</summary><label><input id="lite42" type="checkbox"> Только изображения</label><p>Без 3D и AR. Задания и тексты остаются доступны.</p><button id="offline42">Сохранить маршрут без 3D</button><p id="cache42" role="status"></p></details></section>')
  insert(feedback,'beforebegin','<section class="quest" id="quest"></section><section id="route-end"><p id="award" role="status"></p><button id="continue42"></button><div id="diploma"></div></section>')
  by('settings42').hidden=!FEATURES.settings
  by('challenge').hidden=by('quest').hidden=by('award').hidden=by('diploma').hidden=!FEATURES.games
@@ -63,24 +63,11 @@ export function createJourney(zones,go){
  if(!z)return
  const n=count(),hit=done(z)
  score.textContent=n+' / 8'
+ drawPassport(n)
  if(!FEATURES.games){
-   trigger.setAttribute('aria-label','Журнал · '+n+' / 8')
-   const rows=zones.map((x,i)=>{
-     const entry=done(x)
-     const status=entry?({audio:'Прослушано',text:'Прочитано'}[entry.reason]||'Просмотрено'):i===index?'Сейчас':read(key+'opened:'+x.id)?'Открыто':'Не открыто'
-     return '<button data-stop="'+i+'" '+(i===index?'aria-current="page"':'')+'><span>'+x.number+' · '+x.title+'</span><small>'+status+'</small></button>'
-   }).join('')
-   if(passport.innerHTML!==rows){
-     const focus=passport.contains(document.activeElement)?document.activeElement.dataset.stop:null
-     passport.innerHTML=rows
-     if(focus!=null)passport.children[focus]?.focus({preventScroll:true})
-   }
    by('continue42').textContent='Далее · '+zones[(index+1)%zones.length].title+' →'
    return
  }
- drawPassport(n)
- by('dots').innerHTML=zones.map((x,i)=>'<i class="'+(done(x)?'achieved':i===index?'here':'')+'"></i>').join('')
- document.querySelectorAll('[data-scene]').forEach(a=>a.classList.toggle('achieved',!!read(key+a.dataset.scene)))
  const fallback=index===0?'Прослушайте вступление, прочитайте текст или пройдите задание.':'Выполните задание или изучите раздел в удобном формате.'
  by('award').textContent=hit?'✓ Фрагмент восстановлен · '+(methodNames[hit.reason]||'Экспедиция'):fallback
  const target=next()
@@ -105,33 +92,66 @@ export function createJourney(zones,go){
  const passport=by('passport43'),trigger=by('route-map')
  const ranks=[[0,'Новобранец'],[1,'Наблюдатель'],[3,'Исследователь'],[5,'Экспедитор'],[8,'Хранитель архива']]
  const emblem='<svg viewBox="0 0 100 100" width="72" height="72" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="50" cy="50" r="44" stroke-dasharray="1 4.12" stroke-width="4"/><path d="M50 11 84 30V70L50 89 16 70V30Z M50 15V22 M50 78V85 M18 50H25 M75 50H82"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M48 23C55 43 23 48 36 66Q50 81 64 66Q76 56 63 39Q64 49 58 51Q62 34 48 23 M50 49Q52 55 56 60A7 7 0 1 1 44 60Z"/></svg>'
- function drawPassport(n){
-   const [,title]=ranks.filter(([v])=>v<=n).pop(),nextRank=ranks.find(([v])=>v>n)
-   trigger.setAttribute('aria-label','Журнал. '+title+'. Восстановлено '+n+' из 8')
-   passport.innerHTML='<header>'+emblem+'<div><small>ЭКСПЕДИЦИЯ № <span></span></small><h2>'+title+'</h2></div></header>'+
-   '<p>'+(nextRank?'До звания «'+nextRank[1]+'» осталось собрать '+(nextRank[0]-n)+((nextRank[0]-n)===1?' фрагмент.':' фрагмента.'):'Все восемь фрагментов собраны. Архив восстановлен.')+'</p>'+
-   '<div class="stamps">'+zones.map((x,i)=>'<button class="'+(done(x)?'collected':'')+'" data-stop="'+i+'" '+(i===index?'aria-current="step"':'')+'><span>'+x.number+' · '+x.title+'</span><small>'+(done(x)?'✓ '+(methodNames[done(x).reason]||'Собрано'):'Исследовать →')+'</small></button>').join('')+'</div>'+
-   '<button class="leave">'+(n===8?'Открыть свидетельство':'Свернуть журнал ↑')+'</button>'
-   passport.querySelector('header span').textContent=number
+ // Opening a stop never counts as a qualified visit.
+ function stopStatus(zone,i){
+   const entry=done(zone)
+   if(entry)return '✓ '+({audio:'Прослушано',model:'Изучено в 3D',text:'Прочитано',scan:'Просканировано',game:'Изучено'}[entry.reason]||'Изучено')
+   const percent=read(key+'heard:'+zone.id,0)
+   if(percent>0)return 'Аудио · '+percent+'%'
+   if(i===index)return 'Сейчас здесь'
+   return read(key+'opened:'+zone.id)?'Открыто':'Не открыто'
  }
+ function drawPassport(n){
+   const [,title]=ranks.filter(([v])=>v<=n).pop()
+   const nextRank=ranks.find(([v])=>v>n)
+   const left=nextRank?nextRank[0]-n:0
+   by('journal-rank').textContent=title
+   trigger.setAttribute('aria-label','Журнал экспедитора. '+title+'. Изучено '+n+' из 8. Сейчас здесь — '+z.title)
+   by('dots').innerHTML=zones.map((x,i)=>'<i class="'+(done(x)?'achieved ':'')+(i===index?'here':'')+'"></i>').join('')
+   document.querySelectorAll('[data-scene]').forEach(a=>a.classList.toggle('achieved',!!read(key+a.dataset.scene)))
+   if(!passport.children.length){
+     passport.innerHTML='<header>'+emblem+'<div><small>ЭКСПЕДИЦИЯ № <span></span></small><h2></h2></div></header>'+
+       '<p class="next-stage"></p><nav class="stamps" aria-label="Разделы выставки">'+zones.map((x,i)=>
+       '<button type="button" data-stop="'+i+'"><span class="stop-id">'+x.number+'</span><span class="stop-title">'+x.title+'</span><small></small></button>').join('')+
+       '</nav><button type="button" class="leave">Свернуть журнал ↑</button>'
+     passport.querySelector('header span').textContent=number
+   }
+   passport.querySelector('h2').textContent=title
+   passport.querySelector('.next-stage').textContent=nextRank?
+     'До звания «'+nextRank[1]+'» '+(left===1?'остался один раздел.':'осталось '+left+' раздела.'):
+     'Все восемь разделов изучены. Архив огня восстановлен.'
+   passport.querySelectorAll('[data-stop]').forEach((b,i)=>{
+     const x=zones[i]
+     b.classList.toggle('collected',!!done(x))
+     if(i===index)b.setAttribute('aria-current','page')
+     else b.removeAttribute('aria-current')
+     b.querySelector('small').textContent=stopStatus(x,i)
+   })
+   const leave=passport.querySelector('.leave')
+   leave.textContent=FEATURES.games&&n===8?'Открыть свидетельство':'Свернуть журнал ↑'
+ }
+
+
  const setJournal=open=>{
    passport.hidden=!open
    trigger.setAttribute('aria-expanded',String(open))
    if(open)by('settings42').open=false
  }
+ document.body.classList.add('expedition-journal')
  setJournal(sessionOpen())
  function sessionOpen(){try{return sessionStorage.getItem('pech:journal')==='open'}catch{return false}}
  trigger.onclick=()=>{
+   if(passport.hidden)drawPassport(count())
    setJournal(passport.hidden)
    try{sessionStorage.setItem('pech:journal',passport.hidden?'closed':'open')}catch{}
  }
  passport.onclick=e=>{
    const button=e.target.closest('button')
    if(!button)return
-   if(FEATURES.games)trigger.click()
+   trigger.click()
    trigger.focus({preventScroll:true})
    if(button.dataset.stop!==undefined){go(zones[+button.dataset.stop].id);top()}
-   else if(count()===8)by('diploma').scrollIntoView()
+   else if(FEATURES.games&&count()===8)by('diploma').scrollIntoView()
    else trigger.scrollIntoView({block:'nearest'})
  }
  by('journey').addEventListener('keydown',e=>{if(e.key==='Escape'&&!passport.hidden){trigger.click();trigger.focus()}})
@@ -178,6 +198,11 @@ export function createJourney(zones,go){
  const ratio=played.reduce((s,[a,b])=>s+b-a,0)/audio.duration
  let quarter=Math.floor(ratio*4)
  if(quarter>lastQuarter){lastQuarter=quarter;record('audio_progress',z.id,'',quarter*25)}
+ const percent=Math.min(100,Math.floor(ratio*100))
+ if(percent>0&&read(key+'heard:'+z.id,0)!==percent&&!done(z)){
+   write(key+'heard:'+z.id,percent)
+   if(!passport.hidden)passport.querySelector('[data-stop="'+index+'"] small').textContent=stopStatus(z,index)
+ }
  if(ratio>=.9)qualify('audio',ratio*100)
  if(ratio>=.99&&!completed){completed=true;record('audio_complete',z.id,'',ratio*100)}
  write(key+'resume:'+z.id,audio.ended?0:audio.currentTime)
