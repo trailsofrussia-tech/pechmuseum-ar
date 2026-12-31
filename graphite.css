@@ -754,14 +754,56 @@ body.reading-route{background:radial-gradient(ellipse 52% 500px at 10% 12%,#6086
 .archive-dial i:first-child{-webkit-mask-image:radial-gradient(circle closest-side,transparent 64%,#000 65%);mask-image:radial-gradient(circle closest-side,transparent 64%,#000 65%)}
 .archive-dial i:nth-child(2){-webkit-mask-image:radial-gradient(circle closest-side,transparent 46%,#000 47% 65%,transparent 66%);mask-image:radial-gradient(circle closest-side,transparent 46%,#000 47% 65%,transparent 66%)}
 .archive-dial i:last-child{clip-path:circle(23.6%)}
+/* The two engraved rings share a time base with the launch dial. */
 @media(prefers-reduced-motion:no-preference){
- .archive-dial i:first-child{animation:archive-wheel 1.9s cubic-bezier(.15,.64,.26,1) both}
- .archive-dial i:nth-child(2){animation:archive-inner 1.8s .11s cubic-bezier(.21,.56,.25,1) both}
+ .archive-dial i:first-child{animation:archive-wheel 1.9s cubic-bezier(.15,.64,.26,1) both,archive-turn 36s linear infinite}
+ .archive-dial i:nth-child(2){animation:archive-inner 1.8s .11s cubic-bezier(.21,.56,.25,1) both,archive-turn 24s linear infinite reverse}
  .archive-dial i:last-child{animation:archive-flame 1.85s both}
+ body.archive-paused .archive-dial i{opacity:1!important;rotate:0deg!important}
+ body.archive-paused .archive-dial i,body:has(dialog[open]) .archive-dial i{animation-play-state:paused}
 }
-@keyframes archive-wheel{from{transform:rotate(-63deg);opacity:.28}to{transform:rotate(0);opacity:1}}
-@keyframes archive-inner{from{transform:rotate(52deg);opacity:.25}to{transform:rotate(0);opacity:1}}
-@keyframes archive-flame{0%{filter:brightness(.46)}80%{filter:brightness(1.34)}100%{filter:brightness(1)}}
+@keyframes archive-wheel{from{rotate:-63deg;opacity:.28}to{rotate:0deg;opacity:1}}
+@keyframes archive-inner{from{rotate:52deg;opacity:.25}to{rotate:0deg;opacity:1}}
+@keyframes archive-flame{from{opacity:.42}to{opacity:1}}
+@keyframes archive-turn{from{transform:rotate(0)}to{transform:rotate(1turn)}}
+#archive-start[hidden]{display:none}
+#archive-start{position:fixed;inset:0;z-index:9999;isolation:isolate;overflow:hidden;color:#f8deb4;touch-action:manipulation;user-select:none;--opening-ease:cubic-bezier(.23,1,.32,1);--opening-height:min(100vh,calc(var(--embed-dialog-max-height,100vh) + 32px))}
+#archive-start .start-back{position:absolute;inset:0;background:radial-gradient(ellipse 75% 65% at 50% 43%,#372c21a6,transparent 73%),linear-gradient(155deg,#1d2026,#101217 76%);}
+#archive-start .start-back:after{content:'';position:absolute;inset:0;opacity:.77;background:
+ radial-gradient(1.7px at 19% 23%,#fff0cc,transparent),radial-gradient(1.1px at 23% 22%,#edcb90,transparent),radial-gradient(1.3px at 12% 34%,#b1ceef,transparent),
+ radial-gradient(2px at 82% 61%,#e6ba7b,transparent),radial-gradient(1.2px at 71% 75%,#ffe4ac,transparent),radial-gradient(1.2px at 17% 83%,#b1ceef,transparent),
+ radial-gradient(1.8px at 90% 29%,#b1ceef,transparent),radial-gradient(1.2px at 79% 17%,#ffe6ad,transparent),radial-gradient(1.6px at 31% 66%,#e4be87,transparent)}
+#archive-start .start-stage{width:100%;position:absolute;top:min(50vh,420px);top:min(50svh,420px);transform:translateY(-50%);display:grid;justify-items:center;gap:clamp(7px,calc((var(--opening-height) - 330px)*.082),34px)}
+.pech-embedded #archive-start .start-stage{top:var(--embed-dialog-top,min(46vh,380px))}
+#archive-start .start-brand{font:400 27px/1 Pryanik,Georgia,serif;letter-spacing:.045em;display:flex;align-items:center;gap:14px;color:#edcfab}
+#archive-start .start-brand:before,#archive-start .start-brand:after{content:'';width:clamp(35px,12vw,80px);height:1px;background:linear-gradient(90deg,transparent,#e1bc7d99)}
+#archive-start .start-brand:after{transform:rotate(180deg)}
+#archive-start .start-device{display:grid;place-items:center;position:relative;width:min(81vw,calc(var(--opening-height)*.44),370px);aspect-ratio:1}
+#archive-start .start-device:before{transition:opacity 190ms var(--opening-ease);content:'';position:absolute;inset:-22%;background:radial-gradient(closest-side,#e5af5938,transparent 80%)}
+#archive-start .start-track{width:100%;height:100%;position:absolute;inset:0;color:#e4bb7d;stroke-linecap:butt}
+#archive-start .archive-dial{width:75%;box-shadow:0 0 42px #f4bc6b24}
+#archive-start .start-caption{display:grid;justify-items:center;gap:14px;font:500 11px/1.2 var(--mono);letter-spacing:.18em}
+#archive-start .start-caption strong{font:500 clamp(28px,8vw,45px)/1.12 var(--mono);letter-spacing:-.02em;color:#fcf1e0}
+#archive-start .start-status{text-transform:uppercase;letter-spacing:.22em;color:#e4c59b;padding-left:.22em}
+#archive-start .start-signal{width:124px;height:7px;display:grid;align-items:center;overflow:hidden;background:linear-gradient(90deg,transparent,#edc38699,transparent) center/100% 1px no-repeat}
+#archive-start .start-signal:after{content:'';height:5px;width:42px;background:radial-gradient(closest-side,#ffebc8,transparent),linear-gradient(90deg,transparent,#ffd396,transparent) center/100% 1px no-repeat}
+#archive-start.handoff .start-device:before{opacity:0}
+#archive-start:not([hidden])~#main #archive-intro .archive-dial{visibility:hidden}
+@media (max-height:490px){
+ #archive-start .start-stage{gap:7px}
+ #archive-start .start-brand{font-size:20px}
+ #archive-start .start-caption{gap:7px}
+ #archive-start .start-caption strong{font-size:24px}
+}
+@media (prefers-reduced-motion:no-preference){
+ #archive-start .start-track{animation:archive-orbit 1.9s cubic-bezier(.15,.64,.26,1) both}
+ #archive-start .start-brand,#archive-start .start-caption{animation:archive-rise .28s var(--opening-ease) both}
+ #archive-start .start-caption{animation-delay:80ms}
+ #archive-start .start-signal:after{animation:archive-sweep 1.25s linear infinite}
+}
+@keyframes archive-orbit{from{transform:rotate(-52deg) scale(.93);opacity:.25}to{transform:rotate(0) scale(1);opacity:.91}}
+@keyframes archive-rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes archive-sweep{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
 .archive-mode #archive-title{margin:9px auto 21px;font-size:clamp(28px,8vw,45px);text-wrap:balance}
 .archive-mode #main #archive-instruction-open{padding:11px 6px;margin:12px auto 0;min-height:46px;font-size:clamp(12px,3.5vw,15px);width:100%;max-width:540px}
 .archive-mode #archive-intro .audio-preview{max-width:540px;margin:auto}
@@ -854,3 +896,10 @@ body.reading-route{isolation:isolate;position:relative}
 #field-screen.field-wide .field-controls{display:grid;grid-template-columns:44px 1fr 44px;grid-template-rows:44px 44px;gap:0;padding:0 7px}
 #field-screen.field-wide input{grid-row:1;grid-column:1/-1}
 #field-screen.field-wide .field-clock{text-align:center}
+
+/* Leave room below the controls in a short desktop browser window. */
+@media (min-width: 960px) and (hover: hover){
+ body.pech-embedded #field-screen:not(.field-wide) {
+  max-width:clamp(340px,calc(var(--embed-dialog-max-height,100dvh) * .53 + 22px),510px);
+ }
+}

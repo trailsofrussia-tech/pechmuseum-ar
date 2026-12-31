@@ -7,7 +7,7 @@ import {ZONES} from './zones.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
 import {SCENES} from './scene-data.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
 import {createCollectionChoosers,getCollectionModel} from './burzhuyka-collection.js?v=45';
 import {createExhibitHotspots} from './exhibit-hotspots.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
-import {createExhibitAudio,KAMENKA_NOTE,TRANSCRIPTS} from './exhibit-audio.js?v=46';
+import {createExhibitAudio,KAMENKA_NOTE,TRANSCRIPTS} from './exhibit-audio.js?v=49';
 import {createGlinobitnayaCollection} from './glinobitnaya-collection.js?v=glina-20261114';
 import {createModelCollection} from './model-collection.js?v=44';
 import {createFoodCollection} from './food-collection.js?v=45';
@@ -162,6 +162,7 @@ const audioGuide=createExhibitAudio({
  'archive-fire':{url:localURL('assets/audio/archive-fire-audioguide-v1.m4a'),duration:68,transcript:TRANSCRIPTS['archive-fire']},
  kamenka:{url:localURL('assets/audio/kamenka-audioguide-v2.m4a'),duration:107,transcript:KAMENKA_NOTE},
  glinobitnaya:{url:localURL('assets/audio/glinobitnaya-audioguide-v2.m4a'),duration:76,transcript:TRANSCRIPTS['glinobitnaya']},
+ kurnaya:{url:localURL('assets/audio/kurnaya-audioguide-v1.m4a'),duration:93,transcript:TRANSCRIPTS.kurnaya},
  belaya:{url:localURL('assets/audio/belaya-audioguide-v2.m4a'),duration:87,transcript:TRANSCRIPTS['belaya']},
  gollandka:{url:localURL('assets/audio/gollandka-audioguide-v1.m4a'),duration:120,transcript:TRANSCRIPTS['gollandka']},
  burzhuyka:{url:localURL('assets/audio/burzhuyka-audioguide-v3.m4a'),duration:157,transcript:TRANSCRIPTS['burzhuyka']}
@@ -177,7 +178,7 @@ guideHead.innerHTML='<h1></h1>';
 document.querySelector('.zone-navigation').after(guideHead);
 let zoneMenuButton,zoneMenu;
 const getZone=id=>ZONES.find(z=>z.id===id),zonePath=id=>new URL(id+'/',APP_BASE).pathname;
-function routeZone(){const q=new URL(location.href).searchParams.get('scene'),p=location.pathname.slice(APP_BASE.pathname.length).split('/').filter(Boolean)[0];return getZone(q)?q:getZone(p)?p:'kamenka';}
+function routeZone(){const q=new URL(location.href).searchParams.get('scene'),p=location.pathname.slice(APP_BASE.pathname.length).split('/').filter(Boolean)[0];return getZone(q)?q:getZone(p)?p:'archive-fire';}
 function showDialog(id){$(id).showModal();}
 function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
 function setupNavigation(){
@@ -471,10 +472,11 @@ function mountArchiveSky(){
  let stopped=false;
  try{stopped=localStorage.getItem('pech:still-sky')==='true'}catch{}
  function sync(){
-  const label=stopped?'Включить движение фона':'Остановить движение фона';
+  const label=stopped?'Включить движение фона и эмблемы':'Остановить движение фона и эмблемы';
   toggle.title=label;toggle.setAttribute('aria-label',label);
   toggle.classList.toggle('is-still',stopped);
   field.classList.toggle('is-still',stopped||document.hidden);
+  document.body.classList.toggle('archive-paused',stopped||document.hidden);
  }
  toggle.addEventListener('click',()=>{
   stopped=!stopped;try{localStorage.setItem('pech:still-sky',String(stopped))}catch{}
@@ -484,24 +486,31 @@ function mountArchiveSky(){
 }
 
 function mountFieldFilm(){
- const film={id:'kamenka',title:'Как добывали огонь',slug:'kamenka-fire-v1',duration:19};
- const movie=localURL('assets/video/'+film.slug+'.mp4');
- const cover=localURL('assets/video/'+film.slug+'.jpg');
+ const films={
+  kamenka:{title:'Как добывали огонь',slug:'kamenka-fire-v1',duration:19,number:'01',
+   alt:'Реконструкция одного из способов добывания огня в каменном веке. Удар кремня по пириту высекает искры. Искра попадает на сухие волокна. Тлеющий трут раздувают, загорается сухая трава, в очаг подкладывают веточки.'},
+  glinobitnaya:{title:'Зачем печь били?',slug:'glinobitnaya-clay-v1',duration:19,number:'02',
+   alt:'Между досками укладывают влажную глину. Деревянный молоток, чекмарь, дважды ударяет по глине. Слой оседает и уплотняется. Чекмарь и кухонный пест поворачиваются к зрителю плоскими торцами, которыми трамбовали глину. В конце видна готовая глинобитная печь.'},
+  gollandka:{title:'Куда уходит дым?',slug:'gollandka-flues-v1',duration:19,number:'05',
+   alt:'Изразцовая голландка в разрезе. Горячие газы из топки поднимаются по первому каналу и поворачивают вниз по соседнему. Так они проходят через несколько каналов и выходят в трубу. Прогретые кирпичи отдают тепло комнате даже после того, как дрова прогорели.'},
+  belaya:{title:'Боров и дымница',slug:'belaya-chimney-v4',duration:22,number:'04',
+   alt:'Два исторических способа отвода дыма. В курной избе дым собирается под потолком и выходит через деревянную дымницу. В белой печи дым огибает край свода, выходит через устье в дымосборник и поднимается по кирпичному каналу. Боров, горизонтальный участок дымохода на чердаке, ведёт к трубе у конька крыши.'}
+ };
+ let film=null,cover='',movie='';
  const tile=document.createElement('button');
  tile.type='button';tile.hidden=true;tile.id='field-film';tile.setAttribute('aria-haspopup','dialog');
- tile.setAttribute('aria-label','Смотреть видео «'+film.title+'», 19 секунд, без звука');
- tile.innerHTML='<span class="film-label">Фрагмент записи <span>0:19</span></span><span class="film-title">'+film.title+'</span><span class="film-play" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 32 32"><path d="M9 5L26 16 9 27Z" fill="currentColor" /></svg></span>';
+ tile.innerHTML='<span class="film-label">Фрагмент записи <span></span></span><span class="film-title"></span><span class="film-play" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 32 32"><path d="M9 5L26 16 9 27Z" fill="currentColor" /></svg></span>';
  $('experience').after(tile);
  const dlg=document.createElement('dialog');
  dlg.id='field-screen';dlg.setAttribute('aria-labelledby','field-title');tile.setAttribute('aria-controls',dlg.id);
  dlg.innerHTML=`
- <div class="field-head"><h2 id="field-title" aria-label="Фрагмент записи · 01. ${film.title}">Фрагмент записи · 01</h2><button class="field-close" type="button" aria-label="Закрыть видео">×</button></div>
+ <div class="field-head"><h2 id="field-title"></h2><button class="field-close" type="button" aria-label="Закрыть видео">×</button></div>
  <video muted playsinline preload="none" aria-labelledby="field-title" aria-describedby="field-alt"></video>
- <p id="field-alt" hidden>Реконструкция одного из способов добывания огня в каменном веке. Удар кремня по пириту высекает искры. Искра попадает на сухие волокна. Тлеющий трут раздувают, загорается сухая трава, в очаг подкладывают веточки.</p>
+ <p id="field-alt" hidden></p>
  <div class="field-controls">
  <button class="field-toggle" type="button" aria-label="Воспроизвести"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path class="film-go" d="M5 2L21 12 5 22Z"/><path class="film-pause" d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button>
- <input type="range" min="0" max="${film.duration}" value="0" step="0.05" aria-label="Позиция видео">
- <span class="field-clock">0:00 / 0:19</span>
+ <input type="range" min="0" value="0" step="0.05" aria-label="Позиция видео">
+ <span class="field-clock"></span>
  <button type="button" class="field-expand" aria-label="На весь экран"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg></button>
  </div>
  <p role="status"></p><a class="field-link" target="_blank" rel="noopener" hidden>Открыть видео отдельно ↗</a>`;
@@ -510,10 +519,11 @@ function mountFieldFilm(){
  onEmbeddedTap(dlg,'button, video:not([controls])');
  const node=sel=>dlg.querySelector(sel);
  const v=node('video'),go=node('.field-toggle'),exit=node('.field-close'),slider=node('input'),status=node('[role=status]'),link=node('a'),expand=node('.field-expand');
- link.href=movie;v.muted=true;
+ v.muted=true;
  if(!v.requestFullscreen&&!v.webkitEnterFullscreen)expand.hidden=true;
  const stamp=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
  function paint(){
+  if(!film)return;
   const playing=!v.paused&&!v.ended;
   go.classList.toggle('is-playing',playing);
   go.setAttribute('aria-label',playing?'Приостановить видео':v.ended?'Смотреть сначала':'Воспроизвести');
@@ -522,7 +532,7 @@ function mountFieldFilm(){
  }
  function error(){if(!dlg.open)return;status.textContent='Не удалось загрузить видео.';link.hidden=false;paint()}
  async function play(){
-  if(!dlg.open)return;
+  if(!dlg.open||!film)return;
   status.textContent='';link.hidden=true;
   if(!v.getAttribute('src')||v.error){v.poster=cover;v.src=movie}
   if(v.ended)v.currentTime=0;
@@ -555,7 +565,7 @@ function mountFieldFilm(){
   if(dlg.open&&e.source===parent&&e.data?.type==='pech-ar:viewport')sizeScreen();
  });
  tile.addEventListener('click',()=>{
-  if(tile.hidden)return;
+  if(!film||tile.hidden)return;
   sizeScreen();if(!dlg.open)dlg.showModal();
   exit.focus({preventScroll:true});play();
  });
@@ -571,16 +581,31 @@ function mountFieldFilm(){
  });
  window.addEventListener('pagehide',()=>v.pause());
  document.addEventListener('visibilitychange',()=>{if(document.hidden)v.pause()});
- let active=false;
  return function sync(id){
-  const show=id===film.id;
-  if(show===active)return;
-  active=show;tile.hidden=!active;
-  if(active){tile.style.backgroundImage='url("'+cover+'")';return}
+  const next=Object.hasOwn(films,id)?films[id]:null;
+  if(film===next)return;
   if(dlg.open)dlg.close();
-  v.pause();
+  v.pause();v.controls=false;v.removeAttribute('poster');
   if(v.hasAttribute('src')){v.removeAttribute('src');v.load()}
-  slider.value=0;paint();
+  film=next;tile.hidden=!film;
+  status.textContent='';link.hidden=true;
+  if(!film){tile.style.backgroundImage='';link.removeAttribute('href');return}
+  const scan=id==='belaya'&&document.querySelector('.stove-scan');
+  const anchor=scan||$('experience');
+  if(tile.previousElementSibling!==anchor)anchor.after(tile);
+  tile.style.maxWidth=scan?'760px':'';
+  tile.style.marginBlock=scan?'0 24px':'';
+  movie=localURL('assets/video/'+film.slug+'.mp4');
+  cover=localURL('assets/video/'+film.slug+'.jpg');
+  link.href=movie;tile.style.backgroundImage='url("'+cover+'")';
+  tile.setAttribute('aria-label','Смотреть видео «'+film.title+'», '+film.duration+' секунд, без звука');
+  tile.querySelector('.film-title').textContent=film.title;
+  tile.querySelector('.film-label span').textContent=stamp(film.duration);
+  const title=node('#field-title');
+  title.textContent='Фрагмент записи · '+film.number;
+  title.setAttribute('aria-label',title.textContent+'. '+film.title);
+  node('#field-alt').textContent=film.alt;
+  slider.max=film.duration;paint();
  }
 }
 onEmbeddedTap($('continue42'),'#continue42');
@@ -588,3 +613,59 @@ mountArchiveSky();
 const showFieldFilm=mountFieldFilm();
 
 selectScene(routeZone(),false);
+openArchive();
+
+// The symbol starts moving while the guide modules are loading. Hand off that
+// exact rotation to the dial in the first exhibit when the page is ready.
+async function openArchive(){
+ const splash=$('archive-start');
+ if(!splash)return;
+ const target=document.querySelector('#archive-intro .archive-dial');
+ const source=splash.querySelector('.archive-dial');
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const listeners=new AbortController();
+ const finish=()=>{
+  clearTimeout(splash.guard);
+  listeners.abort();
+  splash.remove();
+ };
+ if(splash.hidden||!target||current!=='archive-fire'||reduced.matches||
+    document.hidden||document.body.classList.contains('archive-paused')||!source.animate){
+  finish();return;
+ }
+ const opt={signal:listeners.signal};
+ splash.addEventListener('click',finish,opt);
+ document.addEventListener('keydown',finish,opt);
+ document.addEventListener('visibilitychange',finish,opt);
+ window.addEventListener('pech-model-change',finish,opt);
+ window.addEventListener('pagehide',finish,opt);
+ reduced.addEventListener?.('change',finish,opt);
+ const wait=t=>new Promise(resolve=>setTimeout(resolve,t));
+ try{
+  const ready=splash.art?.decode?.().catch(()=>{});
+  await Promise.all([wait(Math.max(0,1100-(performance.now()-splash.startedAt))),
+    Promise.race([Promise.all([ready,document.fonts.ready]),wait(1900)])]);
+  if(!splash.isConnected||current!=='archive-fire')return;
+  const from=source.getBoundingClientRect(),to=target.getBoundingClientRect();
+  if(!from.width||!to.width)return;
+  // Align each wheel independently, including its initial acceleration.
+  [...target.children].forEach((layer,index)=>{
+   const running=source.children[index].getAnimations?.()||[];
+   for(const a of layer.getAnimations?.()||[]){
+    const first=running.find(other=>other.animationName===a.animationName);
+    if(first?.startTime!=null)a.startTime=first.startTime;
+   }
+  });
+  const x=to.left+to.width/2-from.left-from.width/2;
+  const y=to.top+to.height/2-from.top-from.height/2;
+  const duration=470;
+  const motion={duration,easing:'cubic-bezier(.77,0,.175,1)',fill:'forwards'};
+  splash.classList.add('handoff');
+  for(const node of splash.querySelectorAll('.start-brand,.start-track,.start-caption,.start-back')){
+   const backdrop=node.classList.contains('start-back');
+   node.animate([{opacity:1},{opacity:0}],{duration:190,delay:backdrop?280:0,fill:'forwards',easing:'cubic-bezier(.23,1,.32,1)'});
+  }
+  await source.animate([{transform:'none'},{transform:'translate('+x+'px,'+y+'px) scale('+to.width/from.width+')'}],motion).finished;
+ }catch{/* Interaction, interrupted navigation or an older webview. */}
+ finally{finish()}
+}

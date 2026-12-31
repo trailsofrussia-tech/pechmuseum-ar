@@ -21,12 +21,12 @@ for name in ('viewer-support.js', 'app.js', 'archive-instruction.js', 'belaya-sc
         shutil.copyfile(name, site / name)
 audio = site / 'assets' / 'audio'
 audio.mkdir(parents=True, exist_ok=True)
-for pattern in ('kamenka-audioguide-v*.m4a', 'archive-fire-audioguide-v*.m4a', 'glinobitnaya-audioguide-v*.m4a', 'belaya-audioguide-v*.m4a', 'gollandka-audioguide-v*.m4a', 'burzhuyka-audioguide-v*.m4a'):
+for pattern in ('kamenka-audioguide-v*.m4a', 'archive-fire-audioguide-v*.m4a', 'glinobitnaya-audioguide-v*.m4a', 'kurnaya-audioguide-v*.m4a', 'belaya-audioguide-v*.m4a', 'gollandka-audioguide-v*.m4a', 'burzhuyka-audioguide-v*.m4a'):
     for recording in Path('.').glob(pattern):
         shutil.copyfile(recording, audio / recording.name)
 video = site / 'assets' / 'video'
 video.mkdir(parents=True, exist_ok=True)
-for pattern in ('archive-instruction-v*.mp4', 'archive-instruction-v*.jpg', 'kamenka-fire-v1.mp4', 'kamenka-fire-v1.jpg'):
+for pattern in ('archive-instruction-v*.mp4', 'archive-instruction-v*.jpg', 'kamenka-fire-v1.mp4', 'kamenka-fire-v1.jpg', 'glinobitnaya-clay-v1.mp4', 'glinobitnaya-clay-v1.jpg', 'gollandka-flues-v1.mp4', 'gollandka-flues-v1.jpg', 'belaya-chimney-v4.mp4', 'belaya-chimney-v4.jpg'):
     for media in Path('.').glob(pattern):
         shutil.copyfile(media, video / media.name)
 scan = site / 'assets' / 'belaya-scan'
@@ -74,6 +74,9 @@ for html in site.rglob('index.html'):
     text = re.sub(r'<script defer src="[^"]*embed-bridge\.js[^\"]*"></script>\s*', '', text)
     text = text.replace('<meta name="theme-color" content="#f4f0e8">', '<meta name="theme-color" content="#1b1d21">')
     text = text.replace('</head>', f'<link rel="stylesheet" href="{prefix}graphite.css?v={revision}">\n<script defer src="{prefix}embed-bridge.js?v={revision}"></script>\n</head>')
+    text = re.sub(r"<!-- archive-start -->.*?<!-- /archive-start -->\s*", "", text, flags=re.S)
+    if html.parent in (site, archive):
+        text = text.replace("<body>", "<body>\n" + '<!-- archive-start -->\n<div id="archive-start" hidden>\n <div class="start-back" aria-hidden="true"></div>\n <div class="start-stage">\n  <div class="start-brand" aria-hidden="true"><span>МУЗЕЙ ПЕЧИ</span></div>\n  <div class="start-device" aria-hidden="true">\n   <svg class="start-track" viewBox="-160 -160 320 320" fill="none" stroke="currentColor">\n    <g stroke-width=".7">\n     <circle r="144" opacity=".25"/><circle r="123" opacity=".32"/>\n     <path d="M-154 0H-105M105 0H154M0-154V-106M0 106V154" opacity=".75"/>\n     <path d="M-114-114l37 37M77 77l37 37M-114 114l37-37M77-77l37-37" opacity=".25"/>\n    </g>\n    <circle r="133" opacity=".54" stroke-width="4" stroke-dasharray=".8 6.164"/>\n    <circle r="133" opacity=".82" stroke-width="9" stroke-dasharray="1 33.82"/>\n    <g stroke-width="1.3">\n     <path d="M-4-144l4-7 4 7-4 7zM-4 144l4-7 4 7-4 7zM144-4l7 4-7 4-7-4zM-144-4l7 4-7 4-7-4z" fill="#17181d"/>\n     <circle r="144" stroke-dasharray="81 145.195" stroke-dashoffset="-72"/>\n    </g>\n   </svg>\n   <div class="archive-dial"><i></i><i></i><i></i></div>\n  </div>\n  <div class="start-caption" role="status">\n   <strong>Архив огня</strong>\n   <span class="start-signal" aria-hidden="true"></span>\n   <span class="start-status">Загрузка</span>\n  </div>\n </div>\n</div>\n<script>\n(()=>{\n const splash=document.getElementById(\'archive-start\');\n const scene=new URLSearchParams(location.search).get(\'scene\');\n let still=matchMedia(\'(prefers-reduced-motion: reduce)\').matches;\n try{still=still||localStorage.getItem(\'pech:still-sky\')===\'true\'}catch{}\n if((scene&&scene!==\'archive-fire\')||still){splash.remove();return}\n splash.hidden=false;\n splash.startedAt=performance.now();\n const img=new Image();\n img.fetchPriority=\'high\';\n img.src=new URL(\'archive-seal.png?v=46\',document.querySelector(\'link[href*="graphite.css"]\').href);\n splash.art=img;\n // A failed module or a lost connection must never leave the screen covered.\n splash.guard=setTimeout(()=>splash.remove(),8000);\n})();\n</script>\n<!-- /archive-start -->\n', 1)
     html.write_text(text)
 print('Graphite theme and natural iframe height applied to all exhibition pages')
 
