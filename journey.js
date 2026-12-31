@@ -1,4 +1,6 @@
 import {mission,souvenir} from './missions.js?v=42'
+// Independent switches. Keep stored progress and the original activities available.
+export const FEATURES=Object.freeze({games:false,settings:false})
 const by=id=>document.getElementById(id)
 const store=new Map()
 function read(key,def=null){try{return JSON.parse(localStorage.getItem(key))??store.get(key)??def}catch{return store.get(key)??def}}
@@ -44,8 +46,11 @@ function record(action,zone,reason='',value=0){
 if(api){addEventListener('online',flush);setInterval(flush,5000)}
 export function createJourney(zones,go){
  const nav=document.querySelector('.zone-navigation'),feedback=document.querySelector('.visitor-feedback')
- insert(nav,'afterend','<section id="journey"><button id="route-map" aria-expanded="false" aria-controls="passport43"><span>Паспорт ⌄</span><span id="dots"></span><strong id="score"></strong></button><section hidden id="passport43" aria-label="Паспорт экспедитора"></section><button id="challenge">К заданию ↓</button><details id="settings42"><summary>Настройки</summary><label><input id="lite42" type="checkbox"> Только изображения</label><p>Без 3D и AR. Задания и тексты остаются доступны.</p><button id="offline42">Сохранить маршрут без 3D</button><p id="cache42" role="status"></p></details></section>')
+ insert(nav,'afterend','<section id="journey"><button id="route-map" aria-expanded="false" aria-controls="passport43"><span>Журнал</span><span id="dots"></span><strong id="score"></strong><span aria-hidden="true" class="chevron">⌄</span></button><section hidden id="passport43" aria-label="Журнал"></section><button id="challenge">К заданию ↓</button><details id="settings42"><summary>Настройки</summary><label><input id="lite42" type="checkbox"> Только изображения</label><p>Без 3D и AR. Задания и тексты остаются доступны.</p><button id="offline42">Сохранить маршрут без 3D</button><p id="cache42" role="status"></p></details></section>')
  insert(feedback,'beforebegin','<section class="quest" id="quest"></section><section id="route-end"><p id="award" role="status"></p><button id="continue42"></button><div id="diploma"></div></section>')
+ by('settings42').hidden=!FEATURES.settings
+ by('challenge').hidden=by('quest').hidden=by('award').hidden=by('diploma').hidden=!FEATURES.games
+ document.body.classList.toggle('reading-route',!FEATURES.games)
  modes()
  const audio=by('exhibit-audio'),note=by('audio-note'),box=by('quest'),score=by('score')
  let z,index,activeMs,lastAction,kinds,paragraphs,reading,startTime,lastRead,restored=false,played=[],completed=false,visited=new Set()
@@ -58,6 +63,21 @@ export function createJourney(zones,go){
  if(!z)return
  const n=count(),hit=done(z)
  score.textContent=n+' / 8'
+ if(!FEATURES.games){
+   trigger.setAttribute('aria-label','Журнал · '+n+' / 8')
+   const rows=zones.map((x,i)=>{
+     const entry=done(x)
+     const status=entry?({audio:'Прослушано',text:'Прочитано'}[entry.reason]||'Просмотрено'):i===index?'Сейчас':read(key+'opened:'+x.id)?'Открыто':'Не открыто'
+     return '<button data-stop="'+i+'" '+(i===index?'aria-current="page"':'')+'><span>'+x.number+' · '+x.title+'</span><small>'+status+'</small></button>'
+   }).join('')
+   if(passport.innerHTML!==rows){
+     const focus=passport.contains(document.activeElement)?document.activeElement.dataset.stop:null
+     passport.innerHTML=rows
+     if(focus!=null)passport.children[focus]?.focus({preventScroll:true})
+   }
+   by('continue42').textContent='Далее · '+zones[(index+1)%zones.length].title+' →'
+   return
+ }
  drawPassport(n)
  by('dots').innerHTML=zones.map((x,i)=>'<i class="'+(done(x)?'achieved':i===index?'here':'')+'"></i>').join('')
  document.querySelectorAll('[data-scene]').forEach(a=>a.classList.toggle('achieved',!!read(key+a.dataset.scene)))
@@ -81,28 +101,34 @@ export function createJourney(zones,go){
  record('section_qualified',z.id,reason,value);refresh()
  if(count()===8)record('expedition_complete',z.id)
  }
- insert(by('route-end'),'afterbegin','<details class="rules42"><summary>Как получить фрагмент?</summary><p>Достаточно одного способа. Завершите задание, прослушайте 90% записи или изучите 80% текста за 30 секунд и дольше. В 3D исследуйте объект 20 секунд, например вращайте его и открывайте метки. В белой печи можно найти все пять узлов сканера.</p><p>Каждый из восьми разделов учитывается один раз. В конце вас ждёт свидетельство.</p></details>')
+ if(FEATURES.games)insert(by('route-end'),'afterbegin','<details class="rules42"><summary>Как получить фрагмент?</summary><p>Достаточно одного способа. Завершите задание, прослушайте 90% записи или изучите 80% текста за 30 секунд и дольше. В 3D исследуйте объект 20 секунд, например вращайте его и открывайте метки. В белой печи можно найти все пять узлов сканера.</p><p>Каждый из восьми разделов учитывается один раз. В конце вас ждёт свидетельство.</p></details>')
  const passport=by('passport43'),trigger=by('route-map')
  const ranks=[[0,'Новобранец'],[1,'Наблюдатель'],[3,'Исследователь'],[5,'Экспедитор'],[8,'Хранитель архива']]
  const emblem='<svg viewBox="0 0 100 100" width="72" height="72" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="50" cy="50" r="44" stroke-dasharray="1 4.12" stroke-width="4"/><path d="M50 11 84 30V70L50 89 16 70V30Z M50 15V22 M50 78V85 M18 50H25 M75 50H82"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M48 23C55 43 23 48 36 66Q50 81 64 66Q76 56 63 39Q64 49 58 51Q62 34 48 23 M50 49Q52 55 56 60A7 7 0 1 1 44 60Z"/></svg>'
  function drawPassport(n){
    const [,title]=ranks.filter(([v])=>v<=n).pop(),nextRank=ranks.find(([v])=>v>n)
-   trigger.setAttribute('aria-label','Паспорт экспедитора. '+title+'. Восстановлено '+n+' из 8')
+   trigger.setAttribute('aria-label','Журнал. '+title+'. Восстановлено '+n+' из 8')
    passport.innerHTML='<header>'+emblem+'<div><small>ЭКСПЕДИЦИЯ № <span></span></small><h2>'+title+'</h2></div></header>'+
    '<p>'+(nextRank?'До звания «'+nextRank[1]+'» осталось собрать '+(nextRank[0]-n)+((nextRank[0]-n)===1?' фрагмент.':' фрагмента.'):'Все восемь фрагментов собраны. Архив восстановлен.')+'</p>'+
    '<div class="stamps">'+zones.map((x,i)=>'<button class="'+(done(x)?'collected':'')+'" data-stop="'+i+'" '+(i===index?'aria-current="step"':'')+'><span>'+x.number+' · '+x.title+'</span><small>'+(done(x)?'✓ '+(methodNames[done(x).reason]||'Собрано'):'Исследовать →')+'</small></button>').join('')+'</div>'+
-   '<button class="leave">'+(n===8?'Открыть свидетельство':'Свернуть паспорт ↑')+'</button>'
+   '<button class="leave">'+(n===8?'Открыть свидетельство':'Свернуть журнал ↑')+'</button>'
    passport.querySelector('header span').textContent=number
  }
+ const setJournal=open=>{
+   passport.hidden=!open
+   trigger.setAttribute('aria-expanded',String(open))
+   if(open)by('settings42').open=false
+ }
+ setJournal(sessionOpen())
+ function sessionOpen(){try{return sessionStorage.getItem('pech:journal')==='open'}catch{return false}}
  trigger.onclick=()=>{
-   passport.hidden=!passport.hidden
-   trigger.setAttribute('aria-expanded',String(!passport.hidden))
-   if(!passport.hidden)by('settings42').open=false
+   setJournal(passport.hidden)
+   try{sessionStorage.setItem('pech:journal',passport.hidden?'closed':'open')}catch{}
  }
  passport.onclick=e=>{
    const button=e.target.closest('button')
    if(!button)return
-   trigger.click()
+   if(FEATURES.games)trigger.click()
    trigger.focus({preventScroll:true})
    if(button.dataset.stop!==undefined){go(zones[+button.dataset.stop].id);top()}
    else if(count()===8)by('diploma').scrollIntoView()
@@ -111,7 +137,7 @@ export function createJourney(zones,go){
  by('journey').addEventListener('keydown',e=>{if(e.key==='Escape'&&!passport.hidden){trigger.click();trigger.focus()}})
 
  by('challenge').onclick=()=>box.scrollIntoView({block:'start'})
- by('continue42').onclick=()=>{let target=next();if(target){go(target.id);top()}else box.scrollIntoView()}
+ by('continue42').onclick=()=>{let target=FEATURES.games?next():zones[(index+1)%zones.length];if(target){go(target.id);top()}else box.scrollIntoView()}
  addEventListener('storage',refresh);addEventListener('route-sync',refresh)
  by('zone-select').addEventListener('change',top)
  document.addEventListener('click',e=>{if(e.target.closest('[data-scene]'))requestAnimationFrame(top)})
@@ -125,16 +151,17 @@ export function createJourney(zones,go){
  function sync(zone){
  if(zone.id===z?.id)return
  window.speechSynthesis?.cancel()
+ feedback.open=false;write(key+'opened:'+zone.id,true)
  z=zone;index=zones.indexOf(z);activeMs=reading=lastAction=0;kinds=new Set();paragraphs=new Set();startTime=performance.now();lastRead=performance.now()
  restored=completed=false;played=read(key+'played:'+z.id,[])
  by('dock42').hidden=true
  by('extra42')?.remove()
  if(['kurnaya','ugol-pechnika'].includes(z.id)){
  const words=index===3?['Экспедитор, посмотрите на пространство между устьем печи и потолком. У курной печи нет трубы, соединённой с топкой. Во время топки дым поднимается в избу и собирается наверху.','В доме Елизарова сохранились следы отверстия в потолке. Через него дым мог выходить наружу. При восстановлении дома музейным специалистам пришлось искать подсказки в других постройках.','Рассмотрите полки вдоль стен. А теперь спуститесь к четырём проекциям. Попробуйте определить, что появилось раньше — каменная засыпка или форма свода.']:['Экспедитор, перед вами две печи. Сравните их очертания. В разрезе можно проследить, куда уходит дым и каким путём тепло передаётся кирпичу.','Теперь откройте коллекцию инструментов. Деревянная форма задаёт очертания будущего кирпича. Клеймо оставляет на нём знак. Заслонка пригодится уже после кладки.','Представьте, что ваш кирпич нашли через сто лет. Какой знак помог бы узнать, кто его сделал? В мастерской ниже можно оставить оттиск и сохранить его на память.']
- insert(by('guide-head'),'beforeend','<div id="extra42"><button>Озвучить текст на устройстве</button><details><summary>Читать текст</summary>'+words.map(w=>'<p>'+w+'</p>').join('')+'</details></div>')
- narrate(by('extra42').querySelector('button'),words.join(' '))
+ if(!FEATURES.games&&index===7)words[2]='Представьте, что ваш кирпич нашли через сто лет. Какой знак помог бы узнать, кто его сделал?'
+ insert(by('guide-head'),'beforeend','<div id="extra42"><details><summary>Текст</summary>'+words.map(w=>'<p>'+w+'</p>').join('')+'</details></div>')
  }
- mission(box,index,number,()=>{record('game_complete',z.id);qualify('game',1)})
+ if(FEATURES.games)mission(box,index,number,()=>{record('game_complete',z.id);qualify('game',1)})
  if(!visited.size)record('guide_start',z.id)
  changedModel=false;visited.add(z.id);record('section_open',z.id);refresh()
  }
@@ -170,15 +197,15 @@ export function createJourney(zones,go){
  }},10000)}
  window.speechSynthesis?.cancel();if(!audio.dataset.started){record('audio_start',z.id);audio.dataset.started='1'}})
  audio.addEventListener('emptied',()=>delete audio.dataset.started)
- insert(document.body,'beforeend','<aside id="dock42" hidden><button aria-label="Назад на 10 секунд">−10</button><button></button><output></output><button aria-label="Вперёд на 10 секунд">+10</button><button aria-label="Скорость воспроизведения">1×</button></aside>')
- const dock=by('dock42'),[back,toggle,forward,rate]=dock.querySelectorAll('button')
+ insert(document.body,'beforeend','<aside id="dock42" hidden><button aria-label="Назад на 10 секунд">−10</button><button aria-label="Вперёд на 10 секунд">+10</button><button aria-label="Скорость воспроизведения">1×</button></aside>')
+ const dock=by('dock42'),[back,forward,rate]=dock.querySelectorAll('button')
+ by('audio-track-controls').append(dock)
  back.onclick=()=>audio.currentTime=Math.max(0,audio.currentTime-10)
  forward.onclick=()=>audio.currentTime=Math.min(audio.duration,audio.currentTime+10)
- toggle.onclick=()=>by('audio-guide-toggle').click()
  const rates=[1,1.25,1.5,2,.75]
  rate.onclick=()=>{audio.playbackRate=rates[(rates.indexOf(audio.playbackRate)+1)%rates.length];audio.defaultPlaybackRate=audio.playbackRate;rate.textContent=audio.playbackRate+'×'}
  let start=0,end=innerHeight
- addEventListener('message',e=>{if(e.source===parent&&e.origin===museum&&e.data?.type==='pech-ar:viewport'){start=e.data.start;end=e.data.end;dock.style.top=(end-68)+'px'}})
+ addEventListener('message',e=>{if(e.source===parent&&e.origin===museum&&e.data?.type==='pech-ar:viewport'){start=e.data.start;end=e.data.end;}})
  function visible(e){
  if(!e?.getClientRects().length||document.hidden)return false
  let r=e.getBoundingClientRect(),a=parentGuide?start:0,b=parentGuide?end:innerHeight
@@ -209,7 +236,7 @@ export function createJourney(zones,go){
  let now=performance.now(),dt=Math.min(500,now-lastRead);lastRead=now
  if(lastAction&&now-lastAction<3000&&[...document.querySelectorAll('model-viewer')].some(v=>v.loaded&&visible(v)))activeMs+=dt
  if(activeMs>=20000&&kinds.size>=2)qualify('model',activeMs/1000)
- const ps=[...document.querySelectorAll('#audio-note p,#extra42 details p')].filter(p=>p.getClientRects().length)
+ const ps=[...document.querySelectorAll('#audio-note p,#extra42 details[open] p')].filter(p=>p.getClientRects().length)
  let seen=false
  ps.forEach((p,i)=>{if(visible(p)){paragraphs.add(i);seen=true}})
  if(seen)reading+=dt
@@ -221,7 +248,7 @@ export function createJourney(zones,go){
  let remaining=audio.currentTime/audio.duration*texts.reduce((n,p)=>n+p.textContent.length,0)
  for(const p of texts){const current=remaining>=0&&remaining<p.textContent.length;p.classList.toggle('reading42',current);remaining-=p.textContent.length}
  }
- toggle.textContent=audio.paused?'Пуск':'Пауза';dock.querySelector('output').textContent=Math.floor(audio.currentTime/60)+':'+String(Math.floor(audio.currentTime%60)).padStart(2,'0')}
+ }
  },300)
  return {sync,sample}
 }

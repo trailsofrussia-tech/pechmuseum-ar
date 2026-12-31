@@ -1,4 +1,4 @@
-import {preview42} from './journey.js?v=43';
+import {preview42} from './journey.js?v=44';
 import {ensureViewer,showPoster,createRetry} from './viewer-support.js';
 export function createModelCollection({zone,prefix,title,eyebrow,models,assetDirectory,filePrefix,orbit='0deg 75deg auto',localURL,createHotspots,after=document.getElementById('experience')}) {
   const section=document.createElement('section');
@@ -75,7 +75,7 @@ export function createModelCollection({zone,prefix,title,eyebrow,models,assetDir
     if(!active||viewer.src!==modelURL||!viewer.loaded||ready)return;
     retryPlan.cancel();
     viewer.setAttribute('loaded','');ready=true;ar.disabled=false;reset.disabled=false;find('error').hidden=true;
-    find('load-status').textContent=selected.title+' · 3D-модель загружена';resetCamera();hotspots?.show(zone,selected.id);
+    find('load-status').textContent='';resetCamera();hotspots?.show(zone,selected.id);
   }
   viewer.addEventListener('load',onLoad);
   viewer.addEventListener('progress',event=>{find('progress').value=event.detail.totalProgress;find('loading').textContent='Загрузка 3D · '+Math.round(event.detail.totalProgress*100)+'%';});

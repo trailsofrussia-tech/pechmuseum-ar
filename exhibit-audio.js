@@ -116,14 +116,6 @@ export function createExhibitAudio(recordings) {
   archive.setAttribute('aria-labelledby', 'archive-title');
   archive.innerHTML = '<p class="archive-index">0.0 / ВХОД В АРХИВ</p><div class="archive-emblem" aria-hidden="true"><span>✧</span><i></i><b>0.0</b></div><h1 id="archive-title">Архив огня</h1><p class="archive-caption">Начните с записи. Затем откройте разделы экспозиции.</p>';
   document.getElementById('experience').prepend(archive);
-  const next = document.createElement('button'); next.type = 'button';
-  next.className = 'button secondary archive-next'; next.textContent = 'Перейти к каменке →'; next.hidden = true;
-  document.getElementById('experience').append(next);
-  next.addEventListener('click', () => {
-    const select = document.getElementById('zone-select'); select.value = 'kamenka';
-    select.dispatchEvent(new Event('change', {bubbles:true}));
-  });
-
   let activeZone = '', started = false, waiting = false, failed = false, serial = 0;
   const available = () => Boolean(recordings[activeZone]);
   const noteButton = document.createElement('button');
@@ -134,10 +126,10 @@ export function createExhibitAudio(recordings) {
   const note = document.createElement('section');
   note.id = 'audio-note';
   note.className = 'audio-note-text';
-  panel.append(noteButton,note);
+  button.after(noteButton); panel.append(note);
   function expand(open) {
     note.hidden = !open;
-    noteButton.textContent = open ? 'Свернуть текст' : 'Читать текст';
+    noteButton.textContent = 'Текст';
     noteButton.setAttribute('aria-expanded',String(open));
   }
   noteButton.addEventListener('click',()=>expand(note.hidden));
@@ -147,9 +139,7 @@ export function createExhibitAudio(recordings) {
     noteButton.hidden = !Array.isArray(paragraphs);
     note.replaceChildren();
     if (noteButton.hidden) return;
-    const title = document.createElement('h2');
-    title.textContent = 'Текст аудио-заметки';
-    note.append(title);
+
     for (const paragraph of paragraphs) {
       const p = document.createElement('p');
       p.textContent = paragraph;
@@ -174,17 +164,14 @@ export function createExhibitAudio(recordings) {
     button.setAttribute('aria-disabled', String(!enabled));
     const playing = enabled && started && !media.paused && !media.ended;
     path.setAttribute('d', playing ? 'M8 5v14M16 5v14' : 'm9 5 11 7-11 7V5Z');
-    label.textContent = !enabled ? '' : !started
-      ? (activeZone === 'archive-fire' ? 'Прослушать аудиогид' : 'Прослушать заметку') + ' · ' + format(recordings[activeZone].duration)
-      : failed ? 'Повторить загрузку записи'
-      : media.ended ? 'Прослушать ещё раз'
-      : playing ? 'Пауза' : 'Продолжить прослушивание';
-    status.textContent = !enabled ? ''
-      : failed ? 'Не удалось загрузить запись. Нажмите, чтобы попробовать ещё раз.'
-      : waiting && playing ? 'Загрузка записи…'
-      : media.ended ? 'Запись завершена'
-      : playing ? 'Воспроизведение записи'
-      : started ? 'На паузе' : '';
+    label.textContent = !enabled ? '' : failed ? 'Повторить' : media.ended ? 'Сначала' : playing ? 'Пауза' : started ? 'Продолжить' : 'Слушать';
+    if(enabled && !started){
+      const duration=document.createElement('span');
+      duration.className='listen-time';
+      duration.textContent=' · '+format(recordings[activeZone].duration);
+      label.append(duration);
+    }
+    status.textContent = failed ? 'Не удалось загрузить запись. Попробуйте ещё раз.' : waiting && playing ? 'Загрузка записи…' : '';
     controls.hidden = !enabled || !started;
     panel.hidden = !enabled;
     updateTime();
@@ -239,7 +226,7 @@ export function createExhibitAudio(recordings) {
       resetNote();
       if (zone === 'archive-fire') archive.querySelector('.archive-caption').after(panel);
       else document.getElementById('guide-head').append(panel);
-      archive.hidden = next.hidden = zone !== 'archive-fire';
+      archive.hidden = zone !== 'archive-fire';
       media.setAttribute('aria-label',{'archive-fire':'Архив огня — вводная запись',glinobitnaya:'Аудиогид — глинобитная печь',belaya:'Аудиогид — белая печь',gollandka:'Аудиогид — голландка',burzhuyka:'Аудиогид — буржуйка',kamenka:'Аудиогид — каменка'}[zone]||'Аудиогид');
       render();
     },

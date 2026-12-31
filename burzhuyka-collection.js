@@ -53,7 +53,7 @@ export const BELAYA_DOLLS = [
 const collections = {
   belaya: {
     models: BELAYA_DOLLS,
-    label: 'Кукла',
+    label: 'Куклы-закрутки',
     accessibleName: 'Куклы у русской печи',
   },
   burzhuyka: {
@@ -81,7 +81,8 @@ export function createCollectionChoosers(onChange, zones = Object.keys(collectio
   description.setAttribute('aria-labelledby', 'doll-description-title');
   const descriptionLabel = document.createElement('p');
   descriptionLabel.className = 'doll-description-label';
-  descriptionLabel.textContent = 'Описание сцены';
+  descriptionLabel.textContent = 'Описание артефакта';
+  description.tabIndex = 0;
   const descriptionTitle = document.createElement('h2');
   descriptionTitle.id = 'doll-description-title';
   const descriptionText = document.createElement('p');
@@ -124,7 +125,9 @@ export function createCollectionChoosers(onChange, zones = Object.keys(collectio
       description.hidden = zone !== 'belaya' || !model;
       if (!description.hidden) {
         descriptionTitle.textContent = model.title;
-        descriptionText.textContent = model.description.split(' — ').slice(1).join(' — ') || model.description;
+        const text = model.description.split(' — ').slice(1).join(' — ') || model.description;
+        descriptionText.textContent = text.charAt(0).toUpperCase()+text.slice(1);
+        description.scrollTop = 0;
       }
       for (const chooser of choosers) {
         chooser.section.hidden = chooser.zone !== zone;

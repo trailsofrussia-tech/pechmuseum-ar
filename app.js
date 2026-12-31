@@ -1,18 +1,18 @@
-import {createJourney,preview42,fastURL} from './journey.js?v=43';
+import {createJourney,preview42,fastURL} from './journey.js?v=45';
 import {ensureViewer,showPoster,createRetry} from './viewer-support.js';
 import {toSVG} from './vendor/qr-local.js';
 const APP_BASE=new URL('.',import.meta.url);
 const localURL=p=>fastURL(new URL(p.replace(/^\//,''),APP_BASE).href);
 import {ZONES} from './zones.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
 import {SCENES} from './scene-data.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
-import {createCollectionChoosers,getCollectionModel} from './burzhuyka-collection.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
+import {createCollectionChoosers,getCollectionModel} from './burzhuyka-collection.js?v=45';
 import {createExhibitHotspots} from './exhibit-hotspots.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
-import {createExhibitAudio,KAMENKA_NOTE,TRANSCRIPTS} from './exhibit-audio.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
+import {createExhibitAudio,KAMENKA_NOTE,TRANSCRIPTS} from './exhibit-audio.js?v=44';
 import {createGlinobitnayaCollection} from './glinobitnaya-collection.js?v=glina-20261114';
-import {createModelCollection} from './model-collection.js?v=41';
-import {createFoodCollection} from './food-collection.js?v=food-20261114';
+import {createModelCollection} from './model-collection.js?v=44';
+import {createFoodCollection} from './food-collection.js?v=45';
 import {createArchiveInstruction} from './archive-instruction.js?v=instruction-v8';
-import {createBelayaScan} from './belaya-scan.js?v=1';
+import {createBelayaScan} from './belaya-scan.js?v=45';
 const $=id=>document.getElementById(id);
 const viewer=$('viewer');
 let current='kamenka',toastTimer=0,modelReady=false,activeModel=null,selectionURL,loadSequence=0;
@@ -209,6 +209,7 @@ async function selectScene(id,writeURL=true,requestedModel,retry=false){
  $('load-progress').value=0;
  const variant=getCollectionModel(id,requestedModel??(!writeURL?new URL(location.href).searchParams.get('model'):null));
  if(writeURL){const url=new URL(zonePath(id),location.origin);const via=new URL(location.href).searchParams.get('via');if(['qr','nfc','test'].includes(via))url.searchParams.set('via',via);if(variant&&variant.id!=='interior')url.searchParams.set('model',variant.id);history.pushState({scene:id,model:variant?.id},'',url.pathname+url.search);}
+ document.body.classList.toggle('white-stove',id==='belaya');
  guideHead.hidden=id==='archive-fire';
  guideHead.querySelector('h1').textContent=zone.title;
  syncNavigation(zone);journey.sync(zone);collectionChooser.sync(id,variant);syncPeriod(id,variant);audioGuide.sync(id);archiveInstruction.sync(id);belayaScan.sync(id);glinobitnayaCollection.sync(id);foodCollection.sync(id);bruniquel.sync(id);stages.sync(id);syncPickers.forEach(sync=>sync());
@@ -218,13 +219,15 @@ async function selectScene(id,writeURL=true,requestedModel,retry=false){
  const next=ZONES[(ZONES.findIndex(z=>z.id===id)+1)%ZONES.length];$('next-scene').textContent='Далее: '+next.title;
  if(!hasModel){activeModel=null;clearSource();delete viewer.dataset.collectionModel;delete viewer.dataset.modelTitle;delete viewer.dataset.modelDescription;delete viewer.dataset.scaleNote;$('empty-zone-index').textContent=zone.number+' / Раздел выставки';$('empty-zone-title').textContent=zone.title;window.dispatchEvent(new Event('pech-model-change'));return;}
  activeModel=variant?{...s,...variant,orbit:variant.orbit||'28deg 66deg auto',target:variant.target||'auto auto auto',alt:variant.title}:s;
+ if(id==='belaya'){activeModel.orbit='0deg 80deg 105%';activeModel.target='auto auto auto';}
  const selection=activeModel;
  selectionURL=localURL(selection.model)+(retry?'?retry='+Date.now():'');
  if(variant){viewer.dataset.collectionModel=variant.id;viewer.dataset.modelTitle=variant.title;viewer.dataset.modelDescription=variant.description;viewer.dataset.scaleNote=variant.scaleNote||'';}
  else{delete viewer.dataset.collectionModel;delete viewer.dataset.modelTitle;delete viewer.dataset.modelDescription;delete viewer.dataset.scaleNote;}
  window.dispatchEvent(new Event('pech-model-change'));
- document.querySelector('.scene-description').hidden=id!=='kamenka';
+ document.querySelector('.scene-description').hidden=true;
  $('scene-period').textContent=s.period;$('scene-title').innerHTML=s.title;$('scene-description').textContent=s.description;$('model-credit').textContent=s.viewerLabel;$('model-status').textContent=s.viewerNote;$('viewer-badge').textContent=variant?variant.title:(id==='kamenka'?'Жилище пещерного человека':zone.title);
+ $('viewer-badge').toggleAttribute('data-repeat',$('viewer-badge').textContent===zone.title);
  document.querySelector('.viewer-index').textContent=zone.number;
  $('loading-label').textContent='Готовим 3D-модель…';
 
@@ -232,7 +235,7 @@ async function selectScene(id,writeURL=true,requestedModel,retry=false){
    if(preview42(viewer,selectionURL)){clearSource();return;}
    await ensureViewer();
    if(sequence!==loadSequence)return;
-   viewer.cameraOrbit=selection.orbit;viewer.cameraTarget=selection.target;viewer.alt=selection.alt;viewer.setAttribute('aria-label',selection.alt);const reuseLoadedModel=viewer.src===selectionURL&&viewer.hasAttribute('loaded');if(!reuseLoadedModel)viewer.removeAttribute('loaded');viewer.removeAttribute('ios-src');viewer.setAttribute('ar-scale',variant?.scaleStatus==='estimated'?'fixed':'auto');viewer.setAttribute('min-camera-orbit','auto 25deg '+(id==='belaya'?'0.04m':variant&&variant.id!=='interior'?'auto':'2.4m'));viewer.setAttribute('max-camera-orbit','auto 87deg '+(id==='belaya'?'0.42m':variant&&variant.id!=='interior'?'auto':'8m')); // Quick Look exports a correctly typed USDZ Blob.
+   viewer.cameraOrbit=selection.orbit;viewer.cameraTarget=selection.target;viewer.alt=selection.alt;viewer.setAttribute('aria-label',selection.alt);const reuseLoadedModel=viewer.src===selectionURL&&viewer.hasAttribute('loaded');if(!reuseLoadedModel)viewer.removeAttribute('loaded');viewer.removeAttribute('ios-src');viewer.setAttribute('ar-scale',variant?.scaleStatus==='estimated'?'fixed':'auto');viewer.setAttribute('min-camera-orbit','auto 25deg '+(id==='belaya'?'0.04m':variant&&variant.id!=='interior'?'auto':'2.4m'));viewer.setAttribute('max-camera-orbit','auto 87deg '+(id==='belaya'?'155%':variant&&variant.id!=='interior'?'auto':'8m')); // Quick Look exports a correctly typed USDZ Blob.
  viewer.src=selectionURL;if(reuseLoadedModel){onModelLoaded();return;}
  }catch(error){failModel(sequence,error)}
 }
@@ -281,9 +284,9 @@ document.querySelector('link[rel=icon]').href=localURL('assets/mark.svg');setupN
 
 // Feedback is a visitor-reviewed email draft; the exhibition does not send or store it.
 function setupVisitorFeedback(){
- const section=document.createElement('section');
+ const section=document.createElement('details');
  section.className='visitor-feedback';section.setAttribute('aria-labelledby','feedback-heading');
- section.innerHTML='<p class="eyebrow">Ваше впечатление</p><h2 id="feedback-heading">Помогите сделать экскурсию лучше</h2><p>Расскажите, что понравилось, или сообщите, если что-то не работает.</p><div class="feedback-actions"><button type="button" class="button secondary" data-feedback="problem">Сообщить о проблеме</button><button type="button" class="button secondary" data-feedback="liked">Что понравилось</button></div>';
+ section.innerHTML='<summary id="feedback-heading">Оставить отзыв</summary><p>Что запомнилось или помешало осмотру?</p><div class="feedback-actions"><button type="button" class="button secondary" data-feedback="liked">Что понравилось</button><button type="button" class="button secondary" data-feedback="problem">Сообщить о проблеме</button></div>';
  $('main').append(section);
  const dialog=document.createElement('dialog');dialog.id='visitor-feedback-dialog';dialog.className='feedback-dialog';dialog.setAttribute('aria-labelledby','feedback-dialog-title');
  dialog.innerHTML='<div class="feedback-dialog-head"><h2 id="feedback-dialog-title">Обратная связь</h2><button type="button" class="icon-button" aria-label="Закрыть обратную связь">×</button></div><p id="feedback-context" class="feedback-context"></p><label for="feedback-kind">О чём хотите рассказать?</label><select id="feedback-kind"><option value="problem">Сообщить о проблеме</option><option value="liked">Что понравилось</option></select><label for="feedback-message" id="feedback-message-label">Что произошло?</label><textarea id="feedback-message" rows="4" required minlength="3" maxlength="2000" aria-describedby="feedback-instructions" placeholder="Например: модель не появилась после загрузки"></textarea><p id="feedback-instructions">Откроется ваша почта. Проверьте текст и отправьте письмо, чтобы музей получил отзыв.</p><div class="feedback-actions"><a class="button primary" id="feedback-mail">Отправить</a><button type="button" class="button secondary" id="feedback-copy">Скопировать текст</button></div><p class="feedback-recipient">Почта музея: <a href="mailto:pechmuseum@mail.ru">pechmuseum@mail.ru</a></p><p id="feedback-status" class="feedback-status" role="status" aria-live="polite"></p><div id="feedback-manual-copy" hidden><label for="feedback-copy-text">Текст письма для копирования</label><textarea id="feedback-copy-text" rows="6" readonly></textarea></div>';
@@ -338,5 +341,43 @@ function setupVisitorFeedback(){
  });
 }
 setupVisitorFeedback();
+
+function mountMuseumSignature() {
+ const mark=document.createElement('div');
+ mark.className='museum-signature';
+ mark.innerHTML="<svg aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" width=\"320\" height=\"320\" viewBox=\"0 0 320 320\" fill=\"none\"><path d=\"M50.6796 279.955C50.4854 282.282 50.2427 284.609 50 286.936C68.7873 286.936 87.526 286.936 106.216 286.985C106.216 286.403 106.119 285.87 106.119 285.288L106.119 282.864C106.119 281.127 106.118 279.39 106.117 277.654C106.108 262.515 106.085 247.401 106.168 232.252C106.265 217.321 110.537 203.747 120.586 192.451C130.392 181.447 142.674 175.629 157.675 175.29C172.384 174.95 185.104 179.313 195.735 189.252C206.27 199.141 212.435 211.552 213.017 225.998C213.723 243.173 213.708 260.428 213.881 277.654C213.898 279.391 213.918 281.128 213.94 282.864C213.964 283.543 213.976 284.234 213.988 284.925L213.988 284.926C214 285.616 214.013 286.307 214.037 286.985H269.379V281.167C268.797 279.034 268.117 277.531 265.399 276.95C256.223 275.059 248.31 266.091 247.485 256.686C246.854 249.753 246.854 242.821 246.466 235.888C246.174 230.168 246.174 224.399 245.3 218.775C241.514 194.536 229.62 175.047 210.25 159.971C188.842 143.294 164.811 138.3 138.791 145.136C115.78 151.147 98.5946 165.642 86.2154 185.713C78.982 197.493 74.4186 210.291 73.7389 224.205C73.2535 233.367 73.3021 242.578 72.8652 251.789C72.2341 265.072 65.6803 273.411 52.8642 277.241C51.3592 277.677 50.7767 278.501 50.6796 279.955Z\" fill=\"currentColor\"></path><path d=\"M214.037 286.985C214.013 286.307 214 285.616 213.988 284.926L213.988 284.925L213.94 282.864H106.119L106.119 285.288C106.119 285.87 106.216 286.403 106.216 286.985H214.037Z\" fill=\"currentColor\"></path><path d=\"M213.94 282.864C213.918 281.128 213.898 279.391 213.881 277.654H106.119V282.864H213.94Z\" fill=\"currentColor\"></path><path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M158.1 57.5948H207.282C207.282 58.9595 207.282 60.0803 207.185 61.1037C207.185 80.4616 207.025 93.1355 206.86 106.205C206.713 117.814 206.563 129.735 206.517 146.93C206.517 149.096 207.046 149.413 208.482 150.273C208.79 150.458 209.141 150.668 209.537 150.926C225.983 161.941 239.062 179.23 246.312 197.847C247.567 201.049 248.773 204.284 250.016 207.621C250.893 209.974 251.789 212.378 252.735 214.857V212.712C252.783 194.533 252.867 175.59 252.951 156.647C253.035 137.703 253.118 118.76 253.167 100.581C253.187 92.0457 253.222 87.6688 253.251 84.0973C253.294 78.8185 253.322 75.2994 253.264 62.7122C253.216 53.5009 258.276 47.36 265.283 42.6325C267.618 41.073 268.689 39.5623 268.738 36.9305C268.835 33.324 268.689 33.0801 265.088 33.0801C235.869 33.1044 206.791 33.1167 177.714 33.1289C171.176 33.1316 164.639 33.1344 158.1 33.1372V57.5948ZM54.3194 33.3672V33.3672L53.6463 33.3725C52.9164 33.3725 51.8946 33.5189 51.5054 34.0063C50.0943 35.8095 51.3592 40.147 53.0623 41.6578\" fill=\"currentColor\"></path><path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M161.836 57.5306H112.654C112.654 58.8961 112.654 60.0176 112.751 61.0418C112.751 80.4121 112.911 93.0942 113.076 106.172C113.222 117.789 113.373 129.718 113.419 146.923C113.419 149.091 112.889 149.408 111.454 150.269C111.145 150.454 110.795 150.663 110.399 150.922C93.9526 161.944 80.8741 179.244 73.624 197.874C72.3684 201.077 71.163 204.314 69.9195 207.653C69.0427 210.008 68.1469 212.413 67.2012 214.894V212.748C67.1526 194.558 67.0688 175.602 66.985 156.646C66.9013 137.691 66.8175 118.735 66.7689 100.545C66.7492 92.0037 66.7137 87.6239 66.6848 84.0502C66.642 78.7679 66.6134 75.2466 66.6715 62.6513C66.7201 53.434 61.6598 47.2892 54.653 42.5586C52.3174 40.998 51.2468 39.4864 51.1982 36.8529C51.1009 33.244 51.2468 33 54.8476 33C84.067 33.0244 113.145 33.0366 142.222 33.0488C148.759 33.0516 155.297 33.0543 161.836 33.0572V57.5306ZM265.616 33.2873C265.616 33.2873 265.616 33.2873 265.616 33.2873L266.289 33.2927C267.019 33.2927 268.041 33.4391 268.43 33.9268C269.841 35.7312 268.576 40.0714 266.873 41.5833\" fill=\"currentColor\"></path><path d=\"M141.807 225.713C142.247 227.02 142.589 227.988 142.932 228.956C144.496 233.217 147.673 235.831 151.877 237.283C153.979 238.009 155.054 237.138 154.859 234.959C154.712 233.604 154.37 232.248 153.93 230.989C151.73 224.551 151.779 218.112 153.979 211.77C155.739 206.783 157.938 201.942 159.894 197.052C160.187 197.052 160.481 197.052 160.774 197.004C161.654 198.263 162.827 199.473 163.365 200.877C166.493 209.349 169.622 217.773 172.359 226.342C173.581 230.166 172.946 234.136 170.99 237.816C169.622 240.478 168.351 243.19 167.08 245.852C166.444 247.159 165.858 248.515 167.275 249.822C168.742 251.178 170.501 252.194 172.31 251.178C174.168 250.161 175.976 248.757 177.296 247.111C180.425 243.141 181.647 238.348 182.185 233.41C182.233 232.878 182.331 232.345 182.429 231.522C185.02 234.136 185.9 237.041 186.144 240.381C186.926 251.952 180.229 263.862 169.67 268.751C162.338 272.14 155.054 271.801 148.895 266.428C140.536 259.214 135.795 250.016 136.332 238.784C136.577 234.04 138.679 229.779 141.807 225.713Z\" fill=\"currentColor\"></path></svg><span>Музей Печи</span>";
+ $('main').prepend(mark);
+ const end=mark.cloneNode(true);
+ end.classList.add('museum-signature-end');
+ end.setAttribute('aria-hidden','true');
+ end.hidden=parent!==window && new URL(location.href).searchParams.get('build')==='museum45';
+ $('main').append(end);
+}
+$('experience').append(document.querySelector('.doll-description'));
+mountMuseumSignature();
+// A subtle fade and a position indicator are visible only while there is more to read.
+function markScrollable(pane){
+ const rail=document.createElement('span');
+ rail.className='reading-position';
+ rail.setAttribute('aria-hidden','true');
+ pane.after(rail);
+ function sync(){
+   const span=pane.scrollHeight-pane.clientHeight;
+   const bottom=span-pane.scrollTop<2;
+   rail.hidden=pane.hidden||span<2;
+   pane.classList.toggle('has-more',!bottom);
+   if(rail.hidden)return;
+   const ratio=Math.max(.12,pane.clientHeight/pane.scrollHeight);
+   rail.style.setProperty('--extent',ratio*100+'%');
+   rail.style.setProperty('--read',Math.min(1,Math.max(0,pane.scrollTop/span))*(1-ratio)*100+'%');
+ }
+ pane.addEventListener('scroll',sync,{passive:true});
+ new ResizeObserver(sync).observe(pane);
+ new MutationObserver(sync).observe(pane,{childList:true,subtree:true,characterData:true});
+ document.fonts.ready.then(sync);
+ sync();
+}
+markScrollable(document.querySelector('.doll-description'));
+markScrollable(document.querySelector('.recipe-card'));
 
 const journey=createJourney(ZONES,selectScene);selectScene(routeZone(),false);
