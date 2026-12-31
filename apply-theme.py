@@ -26,7 +26,7 @@ for pattern in ('kamenka-audioguide-v*.m4a', 'archive-fire-audioguide-v*.m4a', '
         shutil.copyfile(recording, audio / recording.name)
 video = site / 'assets' / 'video'
 video.mkdir(parents=True, exist_ok=True)
-for pattern in ('archive-instruction-v*.mp4', 'archive-instruction-v*.jpg'):
+for pattern in ('archive-instruction-v*.mp4', 'archive-instruction-v*.jpg', 'kamenka-fire-v1.mp4', 'kamenka-fire-v1.jpg'):
     for media in Path('.').glob(pattern):
         shutil.copyfile(media, video / media.name)
 scan = site / 'assets' / 'belaya-scan'

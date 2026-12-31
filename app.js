@@ -212,7 +212,7 @@ async function selectScene(id,writeURL=true,requestedModel,retry=false){
  document.body.classList.toggle('white-stove',id==='belaya');
  guideHead.hidden=id==='archive-fire';
  guideHead.querySelector('h1').textContent=zone.title;
- syncNavigation(zone);journey.sync(zone);collectionChooser.sync(id,variant);syncPeriod(id,variant);audioGuide.sync(id);archiveInstruction.sync(id);belayaScan.sync(id);glinobitnayaCollection.sync(id);foodCollection.sync(id);bruniquel.sync(id);stages.sync(id);syncPickers.forEach(sync=>sync());
+ syncNavigation(zone);journey.sync(zone);collectionChooser.sync(id,variant);syncPeriod(id,variant);audioGuide.sync(id);archiveInstruction.sync(id);belayaScan.sync(id);glinobitnayaCollection.sync(id);foodCollection.sync(id);bruniquel.sync(id);showFieldFilm(id);stages.sync(id);syncPickers.forEach(sync=>sync());
  const s=SCENES[id],hasModel=Boolean(s?.model),audioOnly=id==='archive-fire';
  document.body.classList.toggle('archive-mode',audioOnly);
  $('empty-zone').hidden=hasModel||audioOnly;for(const key of ['experience','route-banner'])$(key).hidden=key==='experience'?!(hasModel||audioOnly):!hasModel;
@@ -417,18 +417,19 @@ review.addEventListener('toggle',()=>{
  }));
 });
 // Some mobile browsers deliver touchend without a click near the bottom of
-// an embedded document. Only handle a stationary tap on the review controls.
-if(parent!==window){
+// an embedded document. Only handle a stationary tap on the supplied buttons.
+function onEmbeddedTap(root,selector){
+ if(parent===window)return;
  let start;
- review.addEventListener('touchstart',e=>{
-   const target=e.target.closest('summary,button[data-feedback]');
+ root.addEventListener('touchstart',e=>{
+   const target=e.target.closest(selector);
    const t=e.touches[0];
    start=target && e.touches.length===1 ? {target,x:t.clientX,y:t.clientY,id:t.identifier,time:e.timeStamp} : null;
  },{passive:true});
  const moved=t=>!t||t.identifier!==start.id||Math.hypot(t.clientX-start.x,t.clientY-start.y)>9;
- review.addEventListener('touchmove',e=>{if(start&&moved(e.touches[0]))start=null},{passive:true});
- review.addEventListener('touchcancel',()=>{start=null},{passive:true});
- review.addEventListener('touchend',e=>{
+ root.addEventListener('touchmove',e=>{if(start&&moved(e.touches[0]))start=null},{passive:true});
+ root.addEventListener('touchcancel',()=>{start=null},{passive:true});
+ root.addEventListener('touchend',e=>{
    const tap=start;
    if(!tap)return;
    const valid=!e.touches.length&&!moved(e.changedTouches[0])&&e.timeStamp-tap.time<550;
@@ -438,5 +439,152 @@ if(parent!==window){
    tap.target.click();
  },{passive:false});
 }
+
+onEmbeddedTap(review,'summary,button[data-feedback]');
+// The navigation layer is decorative. Small SVGs keep motion independent of the model viewer.
+function mountArchiveSky(){
+ const field=document.createElement('div');
+ field.className='archive-sky';field.setAttribute('aria-hidden','true');
+ const dial='<svg viewBox="0 0 400 400" fill="none" stroke="currentColor" focusable="false">'+
+ '<circle cx="200" cy="200" r="191" stroke-width=".75"/><circle cx="200" cy="200" r="183" stroke-width="1.5" stroke-dasharray="178 34 46 21"/>'+
+ '<circle cx="200" cy="200" r="178" stroke-dasharray="1 5.213" stroke-width="5"/><circle cx="200" cy="200" r="163" stroke-width=".8"/>'+
+ '<circle cx="200" cy="200" r="152" stroke-dasharray="108 25 86 31" stroke-width="1.2"/><circle cx="200" cy="200" r="124" stroke-width=".55"/>'+
+ '<path d="M200 25 A301 301 0 0 0 375 200 A301 301 0 0 0 200 375 A301 301 0 0 0 25 200 A301 301 0 0 0 200 25Z" stroke-width=".65"/>'+
+ Array.from({length:24},(_,j)=>'<g transform="rotate('+j*15+' 200 200)"><path d="M200 5V'+(j%3?'16':'39')+'"/>'+(j%3?'':'<path d="M200 42l4 6-4 6-4-6zM200 60v21"/>')+(j%6?'':'<circle cx="200" cy="17" r="4" fill="currentColor"/>')+'</g>').join('')+'</svg>';
+ function chart(n){
+  const paths=[
+   [[-12,112],[52,68],[114,86],[145,148],[212,166],[251,117],[307,103],[351,32]],
+   [[7,45],[55,95],[134,74],[191,109],[253,86],[292,111],[318,171],[371,143]]
+  ];
+  const pts=paths[n];
+  return '<svg viewBox="0 0 360 200" fill="none" stroke="currentColor" focusable="false"><polyline stroke-width=".85" points="'+pts.map(p=>p.join(',')).join(' ')+'"/>'+
+    '<path stroke-width=".7" stroke-dasharray="3 5" d="'+(n?'M134 74L167 8M191 109L174 195M253 86L318 171':'M52 68L64 6M114 86L251 117M212 166L182 199')+'"/>'+
+    pts.map(([x,y],j)=>'<g transform="translate('+x+' '+y+')"><circle r="'+(j%3?2.45:3.5)+'" fill="currentColor"/>'+(j%3===1?'<circle r="8" stroke-width=".8"/><path d="M-14 0h28M0-14v28" stroke-width=".75"/>':'')+'</g>').join('')+
+    Array.from({length:31},(_,i)=>'<circle cx="'+((31+i*79)%358)+'" cy="'+((17+i*i*41+37*n)%198)+'" fill="currentColor" stroke="none" r="'+(i%4?1.1:1.75)+'"/>').join('')+'</svg>';
+ }
+ field.innerHTML='<i class="sky-rim">'+dial+'</i><i class="sky-chain">'+chart(0)+'</i><i class="sky-rim sky-low">'+dial+'</i><i class="sky-chain sky-low">'+chart(1)+'</i><i class="sky-middle">'+chart(0)+'</i>';
+ document.body.prepend(field);
+ const toggle=document.createElement('button');
+ toggle.id='sky-motion';toggle.type='button';
+ toggle.innerHTML='<svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="14" cy="14" r="11" stroke-dasharray="33 5 18 2 7 5"/><path d="M19.4 4.5l1.4-3 1.4 3 3 1.4-3 1.4-1.4 3-1.4-3-3-1.4Z" fill="currentColor" stroke="none"/><path class="sky-pause" stroke-width="2.2" d="M11.5 10v8M16.5 10v8"/><path class="sky-go" fill="currentColor" d="M11 9.7L18 14l-7 4.3Z"/></svg>';
+ document.querySelector('#main .museum-signature').append(toggle);
+ let stopped=false;
+ try{stopped=localStorage.getItem('pech:still-sky')==='true'}catch{}
+ function sync(){
+  const label=stopped?'Включить движение фона':'Остановить движение фона';
+  toggle.title=label;toggle.setAttribute('aria-label',label);
+  toggle.classList.toggle('is-still',stopped);
+  field.classList.toggle('is-still',stopped||document.hidden);
+ }
+ toggle.addEventListener('click',()=>{
+  stopped=!stopped;try{localStorage.setItem('pech:still-sky',String(stopped))}catch{}
+  sync();
+ });
+ document.addEventListener('visibilitychange',sync);sync();
+}
+
+function mountFieldFilm(){
+ const film={id:'kamenka',title:'Как добывали огонь',slug:'kamenka-fire-v1',duration:19};
+ const movie=localURL('assets/video/'+film.slug+'.mp4');
+ const cover=localURL('assets/video/'+film.slug+'.jpg');
+ const tile=document.createElement('button');
+ tile.type='button';tile.hidden=true;tile.id='field-film';tile.setAttribute('aria-haspopup','dialog');
+ tile.setAttribute('aria-label','Смотреть видео «'+film.title+'», 19 секунд, без звука');
+ tile.innerHTML='<span class="film-label">Фрагмент записи <span>0:19</span></span><span class="film-title">'+film.title+'</span><span class="film-play" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 32 32"><path d="M9 5L26 16 9 27Z" fill="currentColor" /></svg></span>';
+ $('experience').after(tile);
+ const dlg=document.createElement('dialog');
+ dlg.id='field-screen';dlg.setAttribute('aria-labelledby','field-title');tile.setAttribute('aria-controls',dlg.id);
+ dlg.innerHTML=`
+ <div class="field-head"><h2 id="field-title" aria-label="Фрагмент записи · 01. ${film.title}">Фрагмент записи · 01</h2><button class="field-close" type="button" aria-label="Закрыть видео">×</button></div>
+ <video muted playsinline preload="none" aria-labelledby="field-title" aria-describedby="field-alt"></video>
+ <p id="field-alt" hidden>Реконструкция одного из способов добывания огня в каменном веке. Удар кремня по пириту высекает искры. Искра попадает на сухие волокна. Тлеющий трут раздувают, загорается сухая трава, в очаг подкладывают веточки.</p>
+ <div class="field-controls">
+ <button class="field-toggle" type="button" aria-label="Воспроизвести"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path class="film-go" d="M5 2L21 12 5 22Z"/><path class="film-pause" d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button>
+ <input type="range" min="0" max="${film.duration}" value="0" step="0.05" aria-label="Позиция видео">
+ <span class="field-clock">0:00 / 0:19</span>
+ <button type="button" class="field-expand" aria-label="На весь экран"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg></button>
+ </div>
+ <p role="status"></p><a class="field-link" target="_blank" rel="noopener" hidden>Открыть видео отдельно ↗</a>`;
+ document.body.append(dlg);
+ onEmbeddedTap(tile,'#field-film');
+ onEmbeddedTap(dlg,'button, video:not([controls])');
+ const node=sel=>dlg.querySelector(sel);
+ const v=node('video'),go=node('.field-toggle'),exit=node('.field-close'),slider=node('input'),status=node('[role=status]'),link=node('a'),expand=node('.field-expand');
+ link.href=movie;v.muted=true;
+ if(!v.requestFullscreen&&!v.webkitEnterFullscreen)expand.hidden=true;
+ const stamp=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+ function paint(){
+  const playing=!v.paused&&!v.ended;
+  go.classList.toggle('is-playing',playing);
+  go.setAttribute('aria-label',playing?'Приостановить видео':v.ended?'Смотреть сначала':'Воспроизвести');
+  slider.value=v.currentTime;slider.setAttribute('aria-valuetext',stamp(v.currentTime)+' из '+stamp(film.duration));
+  node('.field-clock').textContent=stamp(v.currentTime)+' / '+stamp(film.duration);
+ }
+ function error(){if(!dlg.open)return;status.textContent='Не удалось загрузить видео.';link.hidden=false;paint()}
+ async function play(){
+  if(!dlg.open)return;
+  status.textContent='';link.hidden=true;
+  if(!v.getAttribute('src')||v.error){v.poster=cover;v.src=movie}
+  if(v.ended)v.currentTime=0;
+  try{await v.play()}catch(e){
+   if(!dlg.open||e.name==='AbortError')return;
+   if(v.error)error();else{status.textContent='Нажмите ▶ для просмотра.';link.hidden=false}
+  }
+ }
+ function toggle(){if(v.paused||v.ended)play();else v.pause()}
+ go.addEventListener('click',toggle);
+ v.addEventListener('click',()=>{if(!v.controls)toggle()});
+ v.addEventListener('error',error);
+ for(const type of ['play','pause','timeupdate','ended','loadedmetadata'])v.addEventListener(type,paint);
+ v.addEventListener('waiting',()=>{if(dlg.open&&!v.paused)status.textContent='Загрузка видео…'});
+ v.addEventListener('playing',()=>{status.textContent='';link.hidden=true});
+ slider.addEventListener('input',()=>{if(v.readyState)v.currentTime=Number(slider.value)});
+ expand.addEventListener('click',async()=>{
+  try{
+   if(v.webkitEnterFullscreen&&!v.requestFullscreen)v.webkitEnterFullscreen();
+   else{v.controls=true;await v.requestFullscreen()}
+  }catch{v.controls=false;link.hidden=false}
+ });
+ document.addEventListener('fullscreenchange',()=>{v.controls=document.fullscreenElement===v});
+ function sizeScreen(){
+  const available=parseFloat(document.documentElement.style.getPropertyValue('--embed-dialog-max-height'))||innerHeight;
+  dlg.classList.toggle('field-wide',innerWidth>=540&&available<520&&innerWidth>available*1.35);
+ }
+ window.addEventListener('resize',()=>{if(dlg.open)sizeScreen()});
+ window.addEventListener('message',e=>{
+  if(dlg.open&&e.source===parent&&e.data?.type==='pech-ar:viewport')sizeScreen();
+ });
+ tile.addEventListener('click',()=>{
+  if(tile.hidden)return;
+  sizeScreen();if(!dlg.open)dlg.showModal();
+  exit.focus({preventScroll:true});play();
+ });
+ exit.addEventListener('click',()=>dlg.close());
+ dlg.addEventListener('click',e=>{
+  if(e.target!==dlg)return;
+  const r=dlg.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close();
+ });
+ dlg.addEventListener('close',()=>{
+  v.pause();v.controls=false;
+  if(!tile.hidden)tile.focus({preventScroll:true});
+ });
+ window.addEventListener('pagehide',()=>v.pause());
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)v.pause()});
+ let active=false;
+ return function sync(id){
+  const show=id===film.id;
+  if(show===active)return;
+  active=show;tile.hidden=!active;
+  if(active){tile.style.backgroundImage='url("'+cover+'")';return}
+  if(dlg.open)dlg.close();
+  v.pause();
+  if(v.hasAttribute('src')){v.removeAttribute('src');v.load()}
+  slider.value=0;paint();
+ }
+}
+onEmbeddedTap($('continue42'),'#continue42');
+mountArchiveSky();
+const showFieldFilm=mountFieldFilm();
 
 selectScene(routeZone(),false);
