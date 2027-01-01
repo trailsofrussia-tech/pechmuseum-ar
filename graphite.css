@@ -774,7 +774,13 @@ body.reading-route{background:radial-gradient(ellipse 52% 500px at 10% 12%,#6086
  radial-gradient(2px at 82% 61%,#e6ba7b,transparent),radial-gradient(1.2px at 71% 75%,#ffe4ac,transparent),radial-gradient(1.2px at 17% 83%,#b1ceef,transparent),
  radial-gradient(1.8px at 90% 29%,#b1ceef,transparent),radial-gradient(1.2px at 79% 17%,#ffe6ad,transparent),radial-gradient(1.6px at 31% 66%,#e4be87,transparent)}
 #archive-start .start-stage{width:100%;position:absolute;top:min(50vh,420px);top:min(50svh,420px);transform:translateY(-50%);display:grid;justify-items:center;gap:clamp(7px,calc((var(--opening-height) - 330px)*.082),34px)}
-.pech-embedded #archive-start .start-stage{top:var(--embed-dialog-top,min(46vh,380px))}
+#archive-start.await-host .start-stage{visibility:hidden}
+#archive-start .start-device{transform-origin:50% 50%;will-change:transform}
+#archive-start .start-device .archive-dial{position:absolute;inset:12.5%;width:75%;height:75%;margin:0}
+#archive-start .start-track{transform-origin:50% 50%;transform-box:view-box}
+#archive-start.handoff .start-device{pointer-events:none}
+#archive-start .start-device .archive-dial,.archive-emblem .archive-dial{box-shadow:0 0 48px #ffc77214}
+#archive-start.await-host .start-stage *{animation-play-state:paused!important}
 #archive-start .start-brand{font:400 27px/1 Pryanik,Georgia,serif;letter-spacing:.045em;display:flex;align-items:center;gap:14px;color:#edcfab}
 #archive-start .start-brand:before,#archive-start .start-brand:after{content:'';width:clamp(35px,12vw,80px);height:1px;background:linear-gradient(90deg,transparent,#e1bc7d99)}
 #archive-start .start-brand:after{transform:rotate(180deg)}

@@ -490,11 +490,11 @@ function mountArchiveSky(){
 
 function mountFieldFilm(){
  const films={
-  kurnaya:{title:'Как мылись в печи?',slug:'kurnaya-bath-v1',duration:27,number:'03',
+  kurnaya:{title:'Как мылись в печи?',slug:'kurnaya-bath-v2',duration:26,number:'03',
    alt:'Реконструкция старинного обычая. В большой русской печи после топки оставалось тепло. Из горнила убирали угли и золу, на под стелили солому. Человек с веником и водой мог помыться внутри. В конце печь снова показана целиком.'},
   burzhuyka:{title:'Тепло в ритме города',slug:'burzhuyka-city-v1',duration:25,number:'06',
    alt:'Улица у завода, общий коридор коммунальной квартиры, трамвай. Рабочий день задавал новый ритм жизни. После смены маленькая железная печка быстро согревала комнату, но стоило огню погаснуть, как тонкие стенки остывали.'},
-  'ugol-pechnika':{title:'Как делали кирпич',slug:'ugol-pechnika-brick-v1',duration:28,number:'07',
+  'ugol-pechnika':{title:'Как делали кирпич',slug:'ugol-pechnika-brick-v2',duration:28,number:'07',
    alt:'Глину вминают в деревянную форму и снимают излишек. На заводе из пресса выходит длинный брус глины. Проволока режет его на кирпичи. На сырой заготовке остаётся оттиск клейма. После сушки кирпич обжигают. Буквы КЗ условны.'},
   kamenka:{title:'Как добывали огонь',slug:'kamenka-fire-v1',duration:19,number:'01',
    alt:'Реконструкция одного из способов добывания огня в каменном веке. Удар кремня по пириту высекает искры. Искра попадает на сухие волокна. Тлеющий трут раздувают, загорается сухая трава, в очаг подкладывают веточки.'},
@@ -630,24 +630,43 @@ onEmbeddedTap($('passport43'),'.save57, #save-panel button, .resume57, #save-pan
 onEmbeddedTap($('archive-intro'),'.save57, #save-panel button, #save-panel a');
 openArchive();
 
-// The symbol starts moving while the guide modules are loading. Hand off that
-// exact rotation to the dial in the first exhibit when the page is ready.
+// Keep a single set of rotating layers. The whole instrument travels together.
 async function openArchive(){
  const splash=$('archive-start');
  if(!splash)return;
  const target=document.querySelector('#archive-intro .archive-dial');
  const source=splash.querySelector('.archive-dial');
+ const device=splash.querySelector('.start-device');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const listeners=new AbortController();
- const finish=()=>{
+ let raf=0,finished=false;
+ function finish(){
+  if(finished)return;
+  finished=true;
   clearTimeout(splash.guard);
   listeners.abort();
+  cancelAnimationFrame(raf);
+  if(current==='archive-fire'&&target?.isConnected&&source&&splash.isConnected&&!splash.hidden){
+   // moveBefore retains CSS animation state. Older browsers restart animations
+   // on insertion, so restore each layer's actual clock on the same frame.
+   const clocks=[...source.children].map(layer=>new Map((layer.getAnimations?.()||[]).map(a=>[a.animationName,a.currentTime])));
+   try{
+    if(target.parentNode.moveBefore)target.parentNode.moveBefore(source,target);
+    else target.before(source);
+    target.remove();
+    splash.remove();
+    [...source.children].forEach((layer,i)=>{
+     for(const a of layer.getAnimations?.()||[]){
+      const time=clocks[i].get(a.animationName);
+      if(time!=null&&Math.abs((a.currentTime??0)-time)>1)a.currentTime=time;
+     }
+    });
+   }catch{/* Leave the original landing dial available in older webviews. */}
+  }
   splash.remove();
- };
- if(splash.hidden||!target||current!=='archive-fire'||reduced.matches||
-    document.hidden||document.body.classList.contains('archive-paused')||!source.animate){
-  finish();return;
  }
+ if(!target||!source||!device||current!=='archive-fire'||reduced.matches||document.hidden||
+    document.body.classList.contains('archive-paused')||!device.animate){finish();return}
  const opt={signal:listeners.signal};
  splash.addEventListener('click',finish,opt);
  document.addEventListener('keydown',finish,opt);
@@ -657,32 +676,70 @@ async function openArchive(){
  reduced.addEventListener?.('change',finish,opt);
  const wait=t=>new Promise(resolve=>setTimeout(resolve,t));
  try{
+  await splash.anchor;
   const ready=splash.art?.decode?.().catch(()=>{});
-  await Promise.all([wait(Math.max(0,1100-(performance.now()-splash.startedAt))),
-    Promise.race([Promise.all([ready,document.fonts.ready]),wait(1900)])]);
-  if(!splash.isConnected||current!=='archive-fire')return;
+  await Promise.all([wait(Math.max(0,1040-(performance.now()-splash.startedAt))),
+    Promise.race([Promise.all([ready,document.fonts.ready]),wait(1700)])]);
+  if(finished||!splash.isConnected||current!=='archive-fire')return;
   const from=source.getBoundingClientRect(),to=target.getBoundingClientRect();
   if(!from.width||!to.width)return;
-  // Align each wheel independently, including its initial acceleration.
-  [...target.children].forEach((layer,index)=>{
-   const running=source.children[index].getAnimations?.()||[];
-   for(const a of layer.getAnimations?.()||[]){
-    const first=running.find(other=>other.animationName===a.animationName);
-    if(first?.startTime!=null)a.startTime=first.startTime;
-   }
-  });
-  const x=to.left+to.width/2-from.left-from.width/2;
-  const y=to.top+to.height/2-from.top-from.height/2;
-  const duration=470;
-  const motion={duration,easing:'cubic-bezier(.77,0,.175,1)',fill:'forwards'};
-  splash.classList.add('handoff');
-  for(const node of splash.querySelectorAll('.start-brand,.start-track,.start-caption,.start-back')){
-   const backdrop=node.classList.contains('start-back');
-   node.animate([{opacity:1},{opacity:0}],{duration:190,delay:backdrop?280:0,fill:'forwards',easing:'cubic-bezier(.23,1,.32,1)'});
+  const stage=splash.querySelector('.start-stage');
+  const box=stage.getBoundingClientRect();
+  // Pin the stage against font reflow, scrollbars and late iframe resizing.
+  Object.assign(stage.style,{position:'absolute',top:box.top+'px',left:box.left+'px',
+   width:box.width+'px',height:box.height+'px',transform:'none'});
+  const bounds=device.getBoundingClientRect();
+  device.style.width=bounds.width+'px';
+  device.style.height=bounds.height+'px';
+  const base=source.getBoundingClientRect();
+  const centre=r=>[r.left+r.width/2,r.top+r.height/2];
+  const [x0,y0]=centre(from),[x1,y1]=centre(base);
+  const travel=540, duration=670;
+  const track=splash.querySelector('.start-track');
+  // The host can restore an open journal, leaving the emblem below the fold.
+  // Fade on the spot instead of flying out of the visible viewport.
+  const inside=parent===window?innerHeight:parseFloat(document.documentElement.style.getPropertyValue('--embed-dialog-max-height'))+32;
+  const mid=parent===window?inside/2:parseFloat(document.documentElement.style.getPropertyValue('--embed-dialog-top'));
+  if(Number.isFinite(mid)&&Number.isFinite(inside)&&Math.abs(centre(to)[1]-mid)>inside/2+to.height*.2){
+   await splash.animate([{opacity:1},{opacity:0}],{duration:270,easing:'ease-in-out',fill:'forwards'}).finished.catch(()=>{});
+   return;
   }
-  await source.animate([{transform:'none'},{transform:'translate('+x+'px,'+y+'px) scale('+to.width/from.width+')'}],motion).finished;
- }catch{/* Interaction, interrupted navigation or an older webview. */}
- finally{finish()}
+  const fades=[];
+  const fade=(node,delay,ms)=>{
+   const a=node.animate([{opacity:getComputedStyle(node).opacity},{opacity:0}],
+    {duration:ms,delay,easing:'ease-in-out',fill:'both'});
+   a.pause();a.currentTime=0;
+   fades.push(a);
+  };
+  splash.classList.add('handoff');
+  for(const node of splash.querySelectorAll('.start-brand,.start-caption'))fade(node,0,180);
+  fade(track,40,360);
+  // Let the seal clear the title before the page becomes visible.
+  fade(splash.querySelector('.start-back'),385,duration-385);
+  await new Promise(resolve=>{
+   let last,elapsed=0,previous=0,x=x0,y=y0,width=from.width;
+   listeners.signal.addEventListener('abort',resolve,{once:true});
+   const tick=now=>{
+    if(finished||!splash.isConnected||current!=='archive-fire')return resolve();
+    // Give the handoff a real first frame even if main-thread work delayed paint.
+    elapsed+=Math.max(0,Math.min(42,now-(last??now)));
+    last=now;
+    for(const a of fades)a.currentTime=elapsed;
+    const dest=target.getBoundingClientRect();
+    if(!dest.width)return resolve();
+    const [tx,ty]=centre(dest);
+    const t=Math.min(1,elapsed/travel);
+    const progress=t*t*t*(10+t*(-15+6*t));
+    // Interpolate the remaining distance to a live target, even on rotation.
+    const delta=t===1?1:Math.min(1,(progress-previous)/Math.max(1e-8,1-previous));
+    x+=(tx-x)*delta;y+=(ty-y)*delta;width+=(dest.width-width)*delta;
+    previous=progress;
+    device.style.transform='translate3d('+(x-x1)+'px,'+(y-y1)+'px,0) scale('+(width/base.width)+')';
+    raf=requestAnimationFrame(elapsed<duration?tick:resolve);
+   };
+   raf=requestAnimationFrame(tick);
+  });
+ }finally{finish()}
 }
 
 // Artwork is shared by the passport, titles and the listening dock.
@@ -842,9 +899,9 @@ function instruments(zones,guideHead,root){
 
 // Installed from the first-party guide only. Do not mix the embedded museum page with its own storage.
 function setupDownload(root,pass,home){
- const files=[["",11809],["app.js",92950],["archive-fire/",11817],["archive-instruction.js",3403],["archive-seal.png",531823],["assets/belaya-scan/belaya-scan-cutaway-v1.webp",158078],["assets/belaya-scan/belaya-scan-exterior-v1.webp",143820],["assets/mark.svg",314],["assets/posters/belaya-folk-fabric-v2.jpg",62357],["assets/posters/belaya-kerchief-v2.jpg",68796],["assets/posters/belaya-layered-fabric-v2.jpg",58686],["assets/posters/belaya-many-hands-v2.jpg",51466],["assets/posters/belaya-straw-v2.jpg",37154],["assets/posters/belaya-yarn-v2.jpg",61870],["assets/posters/bruniquel-diorama-v1.jpg",40718],["assets/posters/bruniquel-terrain-v1.jpg",53545],["assets/posters/bruniquel-terrain-v2.jpg",73248],["assets/posters/burzhuyka-brazier-v1.jpg",53642],["assets/posters/burzhuyka-cone-v1.jpg",63697],["assets/posters/burzhuyka-milk-can-v1.jpg",50332],["assets/posters/burzhuyka-mobile-v1.jpg",51094],["assets/posters/burzhuyka-rim-v1.jpg",45184],["assets/posters/burzhuyka-rocket-v1.jpg",36874],["assets/posters/burzhuyka-rusty-v1.jpg",38504],["assets/posters/burzhuyka-tin-can-v1.jpg",56847],["assets/posters/food-baked-onions-v1.jpg",51887],["assets/posters/food-barley-porridge-v1.jpg",58798],["assets/posters/food-berry-pie-v1.jpg",67731],["assets/posters/food-cabbage-soup-v1.jpg",74235],["assets/posters/food-pork-knuckle-v1.jpg",46585],["assets/posters/food-pot-porridge-v1.jpg",54364],["assets/posters/food-roast-meat-v1.jpg",55880],["assets/posters/food-roasted-duck-v1.jpg",51472],["assets/posters/food-rye-bread-v1.jpg",76875],["assets/posters/glinobitnaya-clay-oven-v1.jpg",43027],["assets/posters/glinobitnaya-mobile-v1.jpg",61943],["assets/posters/glinobitnaya-muroma-ornaments-v1.jpg",44168],["assets/posters/glinobitnaya-neck-ornament-v1.jpg",21966],["assets/posters/glinobitnaya-slavic-figures-v1.jpg",35506],["assets/posters/gollandka-mobile-v1.jpg",54921],["assets/posters/kamenka-mobile-v1.jpg",93806],["assets/posters/kurnaya-mobile-v2.jpg",45917],["assets/posters/stages-arch-v1.jpg",44390],["assets/posters/stages-base-v1.jpg",48164],["assets/posters/stages-stone-v1.jpg",55886],["assets/posters/stages-vault-v1.jpg",54041],["assets/posters/ugol-pechnika-damper-v1.jpg",21096],["assets/posters/ugol-pechnika-metal-stamp-v1.jpg",31655],["assets/posters/ugol-pechnika-mobile-v1.jpg",72927],["assets/posters/ugol-pechnika-wooden-mold-v1.jpg",56775],["assets/video/archive-instruction-v8.jpg",24291],["assets/video/belaya-chimney-v4.jpg",191252],["assets/video/burzhuyka-city-v1.jpg",110198],["assets/video/glinobitnaya-clay-v1.jpg",105053],["assets/video/gollandka-flues-v1.jpg",201597],["assets/video/kamenka-fire-v1.jpg",144850],["assets/video/kurnaya-bath-v1.jpg",158259],["assets/video/ugol-pechnika-brick-v1.jpg",132135],["belaya-scan.js",16856],["belaya/",9762],["burzhuyka-collection.js",14699],["burzhuyka/",9768],["embed-bridge.js",1960],["exhibit-audio.js",27389],["exhibit-hotspots.js",33798],["food-collection.js",6773],["glinobitnaya-collection.js",752],["glinobitnaya/",9774],["gollandka/",9770],["graphite.css",101460],["journey.js",25009],["kamenka/",9766],["kurnaya/",9764],["literata-400.ttf",170668],["missions.js",15465],["model-collection.js",7374],["scene-data.js",17271],["science-gothic-500.ttf",132464],["styles.css",18911],["ugol-pechnika/",9775],["vendor/model-viewer.min.js",979139],["vendor/qr-local.js",75033],["viewer-support.js",2977],["zones.js",685],["assets/audio/archive-fire-audioguide-v1.m4a",1330182],["assets/audio/belaya-audioguide-v2.m4a",1893215],["assets/audio/burzhuyka-audioguide-v3.m4a",2705765],["assets/audio/glinobitnaya-audioguide-v2.m4a",1653385],["assets/audio/gollandka-audioguide-v1.m4a",2704133],["assets/audio/kamenka-audioguide-v2.m4a",2213103],["assets/audio/kurnaya-audioguide-v1.m4a",2032393],["assets/audio/ugol-pechnika-audioguide-v1.m4a",1989832],["assets/fast/belaya-folk-fabric-v2.glb",2344564],["assets/fast/belaya-kerchief-v2.glb",2317660],["assets/fast/belaya-layered-fabric-v2.glb",3299648],["assets/fast/belaya-many-hands-v2.glb",3161172],["assets/fast/belaya-scan-cutaway-v1.glb",2355856],["assets/fast/belaya-scan-exterior-v1.glb",2053028],["assets/fast/belaya-straw-v2.glb",2605096],["assets/fast/belaya-yarn-v2.glb",3405360],["assets/fast/bruniquel-diorama-v1.glb",2194504],["assets/fast/bruniquel-terrain-v2.glb",2128452],["assets/fast/burzhuyka-brazier-v1.glb",2144140],["assets/fast/burzhuyka-cone-v1.glb",2096000],["assets/fast/burzhuyka-milk-can-v1.glb",2158996],["assets/fast/burzhuyka-mobile-v1.glb",2628308],["assets/fast/burzhuyka-rim-v1.glb",2274036],["assets/fast/burzhuyka-rocket-v1.glb",2100532],["assets/fast/burzhuyka-rusty-v1.glb",2168356],["assets/fast/burzhuyka-tin-can-v1.glb",2334472],["assets/fast/food-baked-onions-v1.glb",2038780],["assets/fast/food-barley-porridge-v1.glb",1930820],["assets/fast/food-berry-pie-v1.glb",1996820],["assets/fast/food-cabbage-soup-v1.glb",1931456],["assets/fast/food-pork-knuckle-v1.glb",2020532],["assets/fast/food-pot-porridge-v1.glb",2183936],["assets/fast/food-roast-meat-v1.glb",1913224],["assets/fast/food-roasted-duck-v1.glb",1992092],["assets/fast/food-rye-bread-v1.glb",1990308],["assets/fast/glinobitnaya-clay-oven-v1.glb",2238952],["assets/fast/glinobitnaya-mobile-v1.glb",2313480],["assets/fast/glinobitnaya-muroma-ornaments-v1.glb",2102632],["assets/fast/glinobitnaya-neck-ornament-v1.glb",1912892],["assets/fast/glinobitnaya-slavic-figures-v1.glb",1973380],["assets/fast/gollandka-mobile-v1.glb",2593532],["assets/fast/kamenka-mobile-v1.glb",2663056],["assets/fast/kurnaya-mobile-v2.glb",2085108],["assets/fast/stages-arch-v1.glb",2107332],["assets/fast/stages-base-v1.glb",1857916],["assets/fast/stages-stone-v1.glb",2333960],["assets/fast/stages-vault-v1.glb",2207040],["assets/fast/ugol-pechnika-damper-v1.glb",1973576],["assets/fast/ugol-pechnika-metal-stamp-v1.glb",1818444],["assets/fast/ugol-pechnika-mobile-v1.glb",5566668],["assets/fast/ugol-pechnika-wooden-mold-v1.glb",2053240],["assets/video/archive-instruction-v8.mp4",6667173],["assets/video/belaya-chimney-v4.mp4",2664624],["assets/video/burzhuyka-city-v1.mp4",3298359],["assets/video/glinobitnaya-clay-v1.mp4",2035923],["assets/video/gollandka-flues-v1.mp4",2843972],["assets/video/kamenka-fire-v1.mp4",3643067],["assets/video/kurnaya-bath-v1.mp4",2770723],["assets/video/ugol-pechnika-brick-v1.mp4",3022966]], total=files.reduce((s,[,bytes])=>s+bytes,0), size=Math.round(total/1000000);
+ const files=[["",12912],["app.js",95783],["archive-fire/",12920],["archive-instruction.js",3403],["archive-seal.png",531823],["assets/belaya-scan/belaya-scan-cutaway-v1.webp",158078],["assets/belaya-scan/belaya-scan-exterior-v1.webp",143820],["assets/mark.svg",314],["assets/posters/belaya-folk-fabric-v2.jpg",62357],["assets/posters/belaya-kerchief-v2.jpg",68796],["assets/posters/belaya-layered-fabric-v2.jpg",58686],["assets/posters/belaya-many-hands-v2.jpg",51466],["assets/posters/belaya-straw-v2.jpg",37154],["assets/posters/belaya-yarn-v2.jpg",61870],["assets/posters/bruniquel-diorama-v1.jpg",40718],["assets/posters/bruniquel-terrain-v1.jpg",53545],["assets/posters/bruniquel-terrain-v2.jpg",73248],["assets/posters/burzhuyka-brazier-v1.jpg",53642],["assets/posters/burzhuyka-cone-v1.jpg",63697],["assets/posters/burzhuyka-milk-can-v1.jpg",50332],["assets/posters/burzhuyka-mobile-v1.jpg",51094],["assets/posters/burzhuyka-rim-v1.jpg",45184],["assets/posters/burzhuyka-rocket-v1.jpg",36874],["assets/posters/burzhuyka-rusty-v1.jpg",38504],["assets/posters/burzhuyka-tin-can-v1.jpg",56847],["assets/posters/food-baked-onions-v1.jpg",51887],["assets/posters/food-barley-porridge-v1.jpg",58798],["assets/posters/food-berry-pie-v1.jpg",67731],["assets/posters/food-cabbage-soup-v1.jpg",74235],["assets/posters/food-pork-knuckle-v1.jpg",46585],["assets/posters/food-pot-porridge-v1.jpg",54364],["assets/posters/food-roast-meat-v1.jpg",55880],["assets/posters/food-roasted-duck-v1.jpg",51472],["assets/posters/food-rye-bread-v1.jpg",76875],["assets/posters/glinobitnaya-clay-oven-v1.jpg",43027],["assets/posters/glinobitnaya-mobile-v1.jpg",61943],["assets/posters/glinobitnaya-muroma-ornaments-v1.jpg",44168],["assets/posters/glinobitnaya-neck-ornament-v1.jpg",21966],["assets/posters/glinobitnaya-slavic-figures-v1.jpg",35506],["assets/posters/gollandka-mobile-v1.jpg",54921],["assets/posters/kamenka-mobile-v1.jpg",93806],["assets/posters/kurnaya-mobile-v2.jpg",45917],["assets/posters/stages-arch-v1.jpg",44390],["assets/posters/stages-base-v1.jpg",48164],["assets/posters/stages-stone-v1.jpg",55886],["assets/posters/stages-vault-v1.jpg",54041],["assets/posters/ugol-pechnika-damper-v1.jpg",21096],["assets/posters/ugol-pechnika-metal-stamp-v1.jpg",31655],["assets/posters/ugol-pechnika-mobile-v1.jpg",72927],["assets/posters/ugol-pechnika-wooden-mold-v1.jpg",56775],["assets/video/archive-instruction-v8.jpg",24291],["assets/video/belaya-chimney-v4.jpg",191252],["assets/video/burzhuyka-city-v1.jpg",110198],["assets/video/glinobitnaya-clay-v1.jpg",105053],["assets/video/gollandka-flues-v1.jpg",201597],["assets/video/kamenka-fire-v1.jpg",144850],["assets/video/kurnaya-bath-v2.jpg",109093],["assets/video/ugol-pechnika-brick-v2.jpg",130290],["belaya-scan.js",16856],["belaya/",9762],["burzhuyka-collection.js",14699],["burzhuyka/",9768],["embed-bridge.js",1960],["exhibit-audio.js",27389],["exhibit-hotspots.js",33798],["food-collection.js",6773],["glinobitnaya-collection.js",752],["glinobitnaya/",9774],["gollandka/",9770],["graphite.css",101930],["journey.js",25009],["kamenka/",9766],["kurnaya/",9764],["literata-400.ttf",170668],["missions.js",15465],["model-collection.js",7374],["scene-data.js",17271],["science-gothic-500.ttf",132464],["styles.css",18911],["ugol-pechnika/",9775],["vendor/model-viewer.min.js",979139],["vendor/qr-local.js",75033],["viewer-support.js",2977],["zones.js",685],["assets/audio/archive-fire-audioguide-v1.m4a",1330182],["assets/audio/belaya-audioguide-v2.m4a",1893215],["assets/audio/burzhuyka-audioguide-v3.m4a",2705765],["assets/audio/glinobitnaya-audioguide-v2.m4a",1653385],["assets/audio/gollandka-audioguide-v1.m4a",2704133],["assets/audio/kamenka-audioguide-v2.m4a",2213103],["assets/audio/kurnaya-audioguide-v1.m4a",2032393],["assets/audio/ugol-pechnika-audioguide-v1.m4a",1989832],["assets/fast/belaya-folk-fabric-v2.glb",2344564],["assets/fast/belaya-kerchief-v2.glb",2317660],["assets/fast/belaya-layered-fabric-v2.glb",3299648],["assets/fast/belaya-many-hands-v2.glb",3161172],["assets/fast/belaya-scan-cutaway-v1.glb",2355856],["assets/fast/belaya-scan-exterior-v1.glb",2053028],["assets/fast/belaya-straw-v2.glb",2605096],["assets/fast/belaya-yarn-v2.glb",3405360],["assets/fast/bruniquel-diorama-v1.glb",2194504],["assets/fast/bruniquel-terrain-v2.glb",2128452],["assets/fast/burzhuyka-brazier-v1.glb",2144140],["assets/fast/burzhuyka-cone-v1.glb",2096000],["assets/fast/burzhuyka-milk-can-v1.glb",2158996],["assets/fast/burzhuyka-mobile-v1.glb",2628308],["assets/fast/burzhuyka-rim-v1.glb",2274036],["assets/fast/burzhuyka-rocket-v1.glb",2100532],["assets/fast/burzhuyka-rusty-v1.glb",2168356],["assets/fast/burzhuyka-tin-can-v1.glb",2334472],["assets/fast/food-baked-onions-v1.glb",2038780],["assets/fast/food-barley-porridge-v1.glb",1930820],["assets/fast/food-berry-pie-v1.glb",1996820],["assets/fast/food-cabbage-soup-v1.glb",1931456],["assets/fast/food-pork-knuckle-v1.glb",2020532],["assets/fast/food-pot-porridge-v1.glb",2183936],["assets/fast/food-roast-meat-v1.glb",1913224],["assets/fast/food-roasted-duck-v1.glb",1992092],["assets/fast/food-rye-bread-v1.glb",1990308],["assets/fast/glinobitnaya-clay-oven-v1.glb",2238952],["assets/fast/glinobitnaya-mobile-v1.glb",2313480],["assets/fast/glinobitnaya-muroma-ornaments-v1.glb",2102632],["assets/fast/glinobitnaya-neck-ornament-v1.glb",1912892],["assets/fast/glinobitnaya-slavic-figures-v1.glb",1973380],["assets/fast/gollandka-mobile-v1.glb",2593532],["assets/fast/kamenka-mobile-v1.glb",2663056],["assets/fast/kurnaya-mobile-v2.glb",2085108],["assets/fast/stages-arch-v1.glb",2107332],["assets/fast/stages-base-v1.glb",1857916],["assets/fast/stages-stone-v1.glb",2333960],["assets/fast/stages-vault-v1.glb",2207040],["assets/fast/ugol-pechnika-damper-v1.glb",1973576],["assets/fast/ugol-pechnika-metal-stamp-v1.glb",1818444],["assets/fast/ugol-pechnika-mobile-v1.glb",5566668],["assets/fast/ugol-pechnika-wooden-mold-v1.glb",2053240],["assets/video/archive-instruction-v8.mp4",6667173],["assets/video/belaya-chimney-v4.mp4",2664624],["assets/video/burzhuyka-city-v1.mp4",3298359],["assets/video/glinobitnaya-clay-v1.mp4",2035923],["assets/video/gollandka-flues-v1.mp4",2843972],["assets/video/kamenka-fire-v1.mp4",3643067],["assets/video/kurnaya-bath-v2.mp4",7226580],["assets/video/ugol-pechnika-brick-v2.mp4",9372234]], total=files.reduce((s,[,bytes])=>s+bytes,0), size=Math.round(total/1000000);
  const direct=self===top;
- const key='pech-route:'+root.pathname+':57';
+ const key='pech-route:'+root.pathname+':58';
  const label='Сохранить без сети';
  const via=new URL(location.href).searchParams.get('via');
  const canonical=new URL(root);
@@ -917,7 +974,7 @@ function setupDownload(root,pass,home){
   const timer=setTimeout(abort,120000);
   controller.signal.addEventListener('abort',abort,{once:true});
   try{
-   const r=await fetch(href,{cache:'reload',headers:{'X-Pech-Save':'57'},signal:c.signal});
+   const r=await fetch(href,{cache:'reload',headers:{'X-Pech-Save':'58'},signal:c.signal});
    if(r.status!==200||r.type==='opaque'||r.redirected&&!r.url.startsWith(root.href))throw Error('missing');
    const type=r.headers.get('content-type')||'';
    if((path===''||path.endsWith('/'))!==type.includes('text/html'))throw Error('wrong type');
@@ -963,7 +1020,7 @@ function setupDownload(root,pass,home){
    if(!ready&&!paused)message=!navigator.onLine?'Связь прервалась. Продолжите, когда появится сеть.':'Осталось файлов — '+left.length+'. Нажмите «Продолжить загрузку».';
    if(ready){
     // Retire our previous route only after all assets of the new one were saved.
-    for(const n of await caches.keys())if(n==='pech-route-42a'||n.startsWith('pech-route:'+root.pathname+':')&&/^\d+$/.test(n.split(':').pop())&&Number(n.split(':').pop())<57)await caches.delete(n);
+    for(const n of await caches.keys())if(n==='pech-route-42a'||n.startsWith('pech-route:'+root.pathname+':')&&/^\d+$/.test(n.split(':').pop())&&Number(n.split(':').pop())<58)await caches.delete(n);
    }
   }catch(e){
    message=e.name==='QuotaExceededError'?'Недостаточно места. Освободите память и продолжите.':!navigator.onLine?'Нет сети. Загрузка продолжится по нажатию после подключения.':'Браузер не смог сохранить маршрут. Проверьте соединение и доступ к памяти.';
