@@ -44,7 +44,7 @@ function record(action,zone,reason='',value=0){
  if(source!=='test')send('metric',{action,zone,reason,value:e.value,source})
 }
 if(api){addEventListener('online',flush);setInterval(flush,5000)}
-export function createJourney(zones,go){
+export function createJourney(zones,go,insignia,durations){
  const nav=document.querySelector('.zone-navigation'),feedback=document.querySelector('.visitor-feedback')
  insert(nav,'afterend','<section id="journey"><button id="route-map" aria-expanded="false" aria-controls="passport43"><span class="journal-name">Журнал экспедитора</span><strong id="score"></strong><span id="journal-rank"></span><span id="dots" aria-hidden="true"></span><span aria-hidden="true" class="chevron">⌄</span></button><section hidden id="passport43" aria-label="Журнал экспедитора"></section><button id="challenge">К заданию ↓</button><details id="settings42"><summary>Настройки</summary><label><input id="lite42" type="checkbox"> Только изображения</label><p>Без 3D и AR. Задания и тексты остаются доступны.</p><button id="offline42">Сохранить маршрут без 3D</button><p id="cache42" role="status"></p></details></section>')
  insert(feedback,'beforebegin','<section class="quest" id="quest"></section><section id="route-end"><p id="award" role="status"></p><button id="continue42"></button><div id="diploma"></div></section>')
@@ -101,6 +101,32 @@ export function createJourney(zones,go){
    if(i===index)return 'Сейчас здесь'
    return read(key+'opened:'+zone.id)?'Открыто':'Не открыто'
  }
+ function listenInfo(){
+   const latest=read(key+'latestPlay57','')
+   const info=zones.map((x,i)=>{
+     const elapsed=read(key+'played:'+x.id,[]).reduce((s,[a,b])=>s+Math.max(0,b-a),0)
+     const duration=durations[i],resume=read(key+'resume:'+x.id,0)
+     return {zone:x,seconds:elapsed>=duration*.99?0:Math.max(0,duration-elapsed),resume:resume>1&&resume<duration-1?resume:0}
+   })
+   const seconds=Math.round(info.reduce((s,x)=>s+x.seconds,0))
+   const unfinished=info.filter(x=>x.resume&&x.seconds)
+   const target=unfinished.find(x=>x.zone.id===latest)||unfinished.find(x=>x.zone===z)||unfinished[0]||
+     info.find(x=>!done(x.zone))||info.find(x=>x.seconds)
+   return {seconds,target}
+ }
+ function listening(){
+   const {seconds,target}=listenInfo()
+   const stamp=sec=>Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0')
+   const writeLine=(selector,value)=>{
+    const el=passport.querySelector(selector)
+    if(el&&el.textContent!==value)el.textContent=value
+   }
+   writeLine('.remaining57',seconds?'Осталось слушать · '+stamp(seconds):'Все записи прослушаны')
+   writeLine('.resume57 span',target?'Продолжить экспедицию':'Вернуться в архив')
+   writeLine('.resume57 small',target?target.zone.title+(target.resume?' · с '+stamp(target.resume):'')+' →':'Архив огня →')
+ }
+
+
  function drawPassport(n){
    const [,title]=ranks.filter(([v])=>v<=n).pop()
    const nextRank=ranks.find(([v])=>v>n)
@@ -111,8 +137,8 @@ export function createJourney(zones,go){
    document.querySelectorAll('[data-scene]').forEach(a=>a.classList.toggle('achieved',!!read(key+a.dataset.scene)))
    if(!passport.children.length){
      passport.innerHTML='<header>'+emblem+'<div><small>ЭКСПЕДИЦИЯ № <span></span></small><h2></h2></div></header>'+
-       '<p class="next-stage"></p><nav class="stamps" aria-label="Разделы выставки">'+zones.map((x,i)=>
-       '<button type="button" data-stop="'+i+'"><span class="stop-id">'+x.number+'</span><span class="stop-title">'+x.title+'</span><small></small></button>').join('')+
+       '<p class="next-stage"></p><p class="remaining57"></p><button class="resume57" type="button"><span></span><small></small></button><nav class="stamps" aria-label="Разделы выставки">'+zones.map((x,i)=>
+       '<button type="button" data-stop="'+i+'"><span class="stop-id">'+insignia(i)+'<span>'+x.number+'</span></span><span class="stop-title">'+x.title+'</span><small></small></button>').join('')+
        '</nav><button type="button" class="leave">Свернуть журнал ↑</button>'
      passport.querySelector('header span').textContent=number
    }
@@ -127,6 +153,7 @@ export function createJourney(zones,go){
      else b.removeAttribute('aria-current')
      b.querySelector('small').textContent=stopStatus(x,i)
    })
+   listening()
    const leave=passport.querySelector('.leave')
    leave.textContent=FEATURES.games&&n===8?'Открыть свидетельство':'Свернуть журнал ↑'
  }
@@ -147,7 +174,17 @@ export function createJourney(zones,go){
  }
  passport.onclick=e=>{
    const button=e.target.closest('button')
-   if(!button)return
+   if(!button||!button.matches('[data-stop],.leave,.resume57'))return
+   if(button.matches('.resume57')){
+    const next=listenInfo().target
+    trigger.click()
+    const to=next?.zone||zones[0]
+    if(z!==to)go(to.id)
+    top()
+    by('audio-guide-toggle').focus({preventScroll:true})
+    if(next?.resume&&audio.paused)by('audio-guide-toggle').click()
+    return
+   }
    trigger.click()
    trigger.focus({preventScroll:true})
    if(button.dataset.stop!==undefined){go(zones[+button.dataset.stop].id);top()}
@@ -170,6 +207,7 @@ export function createJourney(zones,go){
  }
  function sync(zone){
  if(zone.id===z?.id)return
+ if(z)sample()
  window.speechSynthesis?.cancel()
  feedback.open=false;write(key+'opened:'+zone.id,true)
  z=zone;index=zones.indexOf(z);activeMs=reading=lastAction=0;kinds=new Set();paragraphs=new Set();startTime=performance.now();lastRead=performance.now()
@@ -206,6 +244,7 @@ export function createJourney(zones,go){
  if(ratio>=.9)qualify('audio',ratio*100)
  if(ratio>=.99&&!completed){completed=true;record('audio_complete',z.id,'',ratio*100)}
  write(key+'resume:'+z.id,audio.ended?0:audio.currentTime)
+ if(!passport.hidden)listening()
  }
  audio.addEventListener('loadedmetadata',()=>{let t=read(key+'resume:'+z.id,0);if(!restored&&t>1&&t<audio.duration-1)audio.currentTime=t;restored=true})
  let lastQuarter=0
@@ -213,6 +252,7 @@ export function createJourney(zones,go){
  audio.addEventListener('pause',()=>{if(restored&&!audio.ended&&audio.currentTime>0)record('audio_pause',z.id,'',audio.currentTime)})
  audio.addEventListener('timeupdate',sample);audio.addEventListener('ended',sample)
  audio.addEventListener('playing',()=>{
+ if(z)write(key+'latestPlay57',z.id)
  const conn=navigator.connection
  if(conn&&!conn.saveData&&conn.effectiveType==='4g'&&conn.downlink>=5&&!read('pech:lite',false)&&!read('pech:hq',false)){
  const f=['kamenka-mobile-v1','glinobitnaya-mobile-v1','kurnaya-mobile-v2','belaya-folk-fabric-v2','gollandka-mobile-v1','burzhuyka-mobile-v1','ugol-pechnika-mobile-v1'][index]
@@ -261,14 +301,14 @@ export function createJourney(zones,go){
  let now=performance.now(),dt=Math.min(500,now-lastRead);lastRead=now
  if(lastAction&&now-lastAction<3000&&[...document.querySelectorAll('model-viewer')].some(v=>v.loaded&&visible(v)))activeMs+=dt
  if(activeMs>=20000&&kinds.size>=2)qualify('model',activeMs/1000)
- const ps=[...document.querySelectorAll('#audio-note p,#extra42 details[open] p')].filter(p=>p.getClientRects().length)
+ const ps=[...document.querySelectorAll('#audio-note > p')].filter(p=>p.getClientRects().length)
  let seen=false
  ps.forEach((p,i)=>{if(visible(p)){paragraphs.add(i);seen=true}})
  if(seen)reading+=dt
  if(ps.length&&reading>=30000&&paragraphs.size>=ps.length*.8)qualify('text',reading/1000)
  dock.hidden=!audio.getAttribute('src')||!Number.isFinite(audio.duration)||audio.ended||!!document.querySelector('dialog[open]')||!!audio.error
  if(!dock.hidden){
- const texts=[...note.querySelectorAll('p')]
+ const texts=[...note.querySelectorAll(':scope > p')]
  if(!note.hidden&&texts.length){
  let remaining=audio.currentTime/audio.duration*texts.reduce((n,p)=>n+p.textContent.length,0)
  for(const p of texts){const current=remaining>=0&&remaining<p.textContent.length;p.classList.toggle('reading42',current);remaining-=p.textContent.length}
@@ -286,31 +326,8 @@ export function preview42(view,url){
  view.removeAttribute('poster');return false
 }
 function modes(){
- const lite=by('lite42'),offline=by('offline42'),status=by('cache42')
- lite.checked=read('pech:lite',false)
- insert(lite.parentElement,'afterend','<label><input id="hq42" type="checkbox"> 3D с высокой детализацией</label>')
- by('hq42').checked=read('pech:hq',false)
- by('hq42').disabled=lite.checked
- by('hq42').onchange=()=>{write('pech:hq',by('hq42').checked);location.reload()}
- document.body.classList.toggle('lite42',lite.checked)
- lite.onchange=()=>{write('pech:lite',lite.checked);location.reload()}
- if(!standalone){const a=document.createElement('a');a.textContent='Открыть гид для сохранения';a.target='_blank';a.rel='noopener';a.href=new URL('archive-fire/',import.meta.url).href;a.style.color='#f1c99a';offline.replaceWith(a);return}
- if(!('serviceWorker' in navigator)){offline.hidden=true;return}
- // Register only after opt-in. The containing museum page still needs a connection.
- offline.onclick=async()=>{
- offline.disabled=true
- try{
- const reg=await navigator.serviceWorker.register(new URL('guide-sw.js',import.meta.url))
- await navigator.serviceWorker.ready
- const channel=new MessageChannel()
- channel.port1.onmessage=({data})=>{status.textContent=data.text;if(data.done)offline.disabled=false}
- status.textContent='Готовим тексты, задания, изображения и записи…'
- reg.active.postMessage('pack',[channel.port2])
- }catch{status.textContent='Сохранение недоступно. Откройте гид в отдельной вкладке.';offline.disabled=false}
- }
+ document.body.classList.toggle('lite42',read('pech:lite',false))
 }
-
-
 export function fastURL(url){
  if(!url.endsWith('.glb')||read('pech:hq',false))return url
  return new URL('assets/fast/'+url.split('/').pop(),import.meta.url).href

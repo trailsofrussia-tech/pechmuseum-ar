@@ -78,6 +78,17 @@ export const TRANSCRIPTS = {
     "Вопрос только в том, что временное в нашем веке имеет обыкновение становиться постоянством.",
     "Чайник вскипел. Записи передам экспедиторам вместе с остальными наблюде…",
     "Внизу хлопает дверь. Быстрые шаги по лестнице. Через ступеньку. Кто-то бежит наверх. Стук в дверь. Уже поздно. Остерегайтесь откры…"
+  ],
+  "ugol-pechnika": [
+    "Бортовой журнал экспедиции. Запись из раздела «Рабочее место печника».",
+    "По собранным данным, печник был странником. Постоянной мастерской у него не было. Он переходил из деревни в деревню, от дома к дому. Работал в чужой избе или бане.",
+    "Когда в новой печи загорался первый огонь и в доме становилось тепло, он уходил к следующему заказчику.",
+    "Технология кладки была закрытым знанием. Посторонним её не передавали. Мастер брал одного ученика и годами показывал ему, как класть ряды, куда повернуть дым, как проверить тягу.",
+    "Чаще всего ученик был сыном мастера. Письменных инструкций при этом не обнаружено.",
+    "Двух одинаковых печей не было. Печник оценивал избу, то есть объём помещения, размер семьи, дрова и местную зиму, и под эти параметры рассчитывал размер, устье и ходы дыма.",
+    "Опытные мастера разрабатывали собственные схемы кладки, чтобы печь дольше держала тепло и расходовала меньше дров. Эти схемы тоже держали в секрете.",
+    "На протяжении столетий процесс почти не поддавался автоматизации. Кирпич смачивали вручную, раствор раскладывали вручную, каждый ряд проверяли уровнем и отвесом.",
+    "Ускорение работы давало сбои. Печь, сложенную в спешке, могло повести. Она начинала дымить и трескаться."
   ]
 };
 
@@ -157,13 +168,12 @@ export function createExhibitAudio(recordings) {
       p.textContent = paragraph;
       note.append(p);
     }
-    // Keep the existing room observations separate from the spoken text.
-    if (activeZone === 'kurnaya') {
-      const room = document.querySelector('#guide-head > #extra42');
-      if (room) {
-        room.querySelector('summary').textContent = 'Что искать в избе';
-        note.append(room);
-      }
+    // Keep the original viewing prompts separate from the narrated text.
+    const prompts = document.querySelector('#guide-head > #extra42');
+    if (prompts && (activeZone === 'kurnaya' || activeZone === 'ugol-pechnika')) {
+      prompts.querySelector('summary').textContent = activeZone === 'kurnaya'
+        ? 'Что искать в избе' : 'Что рассмотреть в мастерской';
+      note.append(prompts);
     }
   }
   const format = seconds => {
@@ -247,7 +257,7 @@ export function createExhibitAudio(recordings) {
       if (zone === 'archive-fire') archive.querySelector('.archive-caption').after(panel);
       else document.getElementById('guide-head').append(panel);
       archive.hidden = zone !== 'archive-fire';
-      media.setAttribute('aria-label',{'archive-fire':'Архив огня — вводная запись',glinobitnaya:'Аудиогид — глинобитная печь',kurnaya:'Аудиогид — курная печь',belaya:'Аудиогид — белая печь',gollandka:'Аудиогид — голландка',burzhuyka:'Аудиогид — буржуйка',kamenka:'Аудиогид — каменка'}[zone]||'Аудиогид');
+      media.setAttribute('aria-label',{'archive-fire':'Архив огня — вводная запись',glinobitnaya:'Аудиогид — глинобитная печь',kurnaya:'Аудиогид — курная печь',belaya:'Аудиогид — белая печь',gollandka:'Аудиогид — голландка',burzhuyka:'Аудиогид — буржуйка','ugol-pechnika':'Аудиогид — Угол печника',kamenka:'Аудиогид — каменка'}[zone]||'Аудиогид');
       render();
     },
   };

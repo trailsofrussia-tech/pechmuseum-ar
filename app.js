@@ -1,4 +1,4 @@
-import {createJourney,preview42,fastURL} from './journey.js?v=46';
+import {createJourney,preview42,fastURL} from './journey.js?v=57';
 import {ensureViewer,showPoster,createRetry} from './viewer-support.js';
 import {toSVG} from './vendor/qr-local.js';
 const APP_BASE=new URL('.',import.meta.url);
@@ -7,7 +7,7 @@ import {ZONES} from './zones.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
 import {SCENES} from './scene-data.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
 import {createCollectionChoosers,getCollectionModel} from './burzhuyka-collection.js?v=45';
 import {createExhibitHotspots} from './exhibit-hotspots.js?v=2594e5b1bca294a947e2329320e366d80098ae4e';
-import {createExhibitAudio,KAMENKA_NOTE,TRANSCRIPTS} from './exhibit-audio.js?v=49';
+import {createExhibitAudio,KAMENKA_NOTE,TRANSCRIPTS} from './exhibit-audio.js?v=56';
 import {createGlinobitnayaCollection} from './glinobitnaya-collection.js?v=glina-20261114';
 import {createModelCollection} from './model-collection.js?v=44';
 import {createFoodCollection} from './food-collection.js?v=45';
@@ -165,7 +165,8 @@ const audioGuide=createExhibitAudio({
  kurnaya:{url:localURL('assets/audio/kurnaya-audioguide-v1.m4a'),duration:93,transcript:TRANSCRIPTS.kurnaya},
  belaya:{url:localURL('assets/audio/belaya-audioguide-v2.m4a'),duration:87,transcript:TRANSCRIPTS['belaya']},
  gollandka:{url:localURL('assets/audio/gollandka-audioguide-v1.m4a'),duration:120,transcript:TRANSCRIPTS['gollandka']},
- burzhuyka:{url:localURL('assets/audio/burzhuyka-audioguide-v3.m4a'),duration:157,transcript:TRANSCRIPTS['burzhuyka']}
+ burzhuyka:{url:localURL('assets/audio/burzhuyka-audioguide-v3.m4a'),duration:157,transcript:TRANSCRIPTS['burzhuyka']},
+ 'ugol-pechnika':{url:localURL('assets/audio/ugol-pechnika-audioguide-v1.m4a'),duration:88,transcript:TRANSCRIPTS['ugol-pechnika']}
 });
 const archiveInstruction=createArchiveInstruction({
  videoURL:localURL('assets/video/archive-instruction-v8.mp4'),
@@ -216,6 +217,7 @@ async function selectScene(id,writeURL=true,requestedModel,retry=false){
  syncNavigation(zone);journey.sync(zone);collectionChooser.sync(id,variant);syncPeriod(id,variant);audioGuide.sync(id);archiveInstruction.sync(id);belayaScan.sync(id);glinobitnayaCollection.sync(id);foodCollection.sync(id);bruniquel.sync(id);showFieldFilm(id);stages.sync(id);syncPickers.forEach(sync=>sync());
  const s=SCENES[id],hasModel=Boolean(s?.model),audioOnly=id==='archive-fire';
  document.body.classList.toggle('archive-mode',audioOnly);
+ tools57.change(zone);
  $('empty-zone').hidden=hasModel||audioOnly;for(const key of ['experience','route-banner'])$(key).hidden=key==='experience'?!(hasModel||audioOnly):!hasModel;
  const next=ZONES[(ZONES.findIndex(z=>z.id===id)+1)%ZONES.length];$('next-scene').textContent='Далее: '+next.title;
  if(!hasModel){activeModel=null;clearSource();delete viewer.dataset.collectionModel;delete viewer.dataset.modelTitle;delete viewer.dataset.modelDescription;delete viewer.dataset.scaleNote;$('empty-zone-index').textContent=zone.number+' / Раздел выставки';$('empty-zone-title').textContent=zone.title;window.dispatchEvent(new Event('pech-model-change'));return;}
@@ -381,7 +383,7 @@ function markScrollable(pane){
 markScrollable(document.querySelector('.doll-description'));
 markScrollable(document.querySelector('.recipe-card'));
 
-const journey=createJourney(ZONES,selectScene);
+const journey=createJourney(ZONES,selectScene,insignia,[68.03,107.39,75.97,92.97,86.55,120.5,157.49,87.92]);
 // Tilda supplies the exhibit note and full-screen URL. Keep the feedback
 // action inside the guide so its model context and the form stay together.
 function mountMuseumNotes(){
@@ -442,6 +444,7 @@ function onEmbeddedTap(root,selector){
 }
 
 onEmbeddedTap(review,'summary,button[data-feedback]');
+onEmbeddedTap(guideHead,'#extra42 summary');
 // The navigation layer is decorative. Small SVGs keep motion independent of the model viewer.
 function mountArchiveSky(){
  const field=document.createElement('div');
@@ -487,6 +490,12 @@ function mountArchiveSky(){
 
 function mountFieldFilm(){
  const films={
+  kurnaya:{title:'Как мылись в печи?',slug:'kurnaya-bath-v1',duration:27,number:'03',
+   alt:'Реконструкция старинного обычая. В большой русской печи после топки оставалось тепло. Из горнила убирали угли и золу, на под стелили солому. Человек с веником и водой мог помыться внутри. В конце печь снова показана целиком.'},
+  burzhuyka:{title:'Тепло в ритме города',slug:'burzhuyka-city-v1',duration:25,number:'06',
+   alt:'Улица у завода, общий коридор коммунальной квартиры, трамвай. Рабочий день задавал новый ритм жизни. После смены маленькая железная печка быстро согревала комнату, но стоило огню погаснуть, как тонкие стенки остывали.'},
+  'ugol-pechnika':{title:'Как делали кирпич',slug:'ugol-pechnika-brick-v1',duration:28,number:'07',
+   alt:'Глину вминают в деревянную форму и снимают излишек. На заводе из пресса выходит длинный брус глины. Проволока режет его на кирпичи. На сырой заготовке остаётся оттиск клейма. После сушки кирпич обжигают. Буквы КЗ условны.'},
   kamenka:{title:'Как добывали огонь',slug:'kamenka-fire-v1',duration:19,number:'01',
    alt:'Реконструкция одного из способов добывания огня в каменном веке. Удар кремня по пириту высекает искры. Искра попадает на сухие волокна. Тлеющий трут раздувают, загорается сухая трава, в очаг подкладывают веточки.'},
   glinobitnaya:{title:'Зачем печь били?',slug:'glinobitnaya-clay-v1',duration:19,number:'02',
@@ -598,7 +607,7 @@ function mountFieldFilm(){
   movie=localURL('assets/video/'+film.slug+'.mp4');
   cover=localURL('assets/video/'+film.slug+'.jpg');
   link.href=movie;tile.style.backgroundImage='url("'+cover+'")';
-  tile.setAttribute('aria-label','Смотреть видео «'+film.title+'», '+film.duration+' секунд, без звука');
+  tile.setAttribute('aria-label','Смотреть видео «'+film.title+'», '+film.duration+(film.duration===22?' секунды':' секунд')+', без звука');
   tile.querySelector('.film-title').textContent=film.title;
   tile.querySelector('.film-label span').textContent=stamp(film.duration);
   const title=node('#field-title');
@@ -611,8 +620,14 @@ function mountFieldFilm(){
 onEmbeddedTap($('continue42'),'#continue42');
 mountArchiveSky();
 const showFieldFilm=mountFieldFilm();
+const tools57=instruments(ZONES,guideHead,APP_BASE);
+onEmbeddedTap(tools57.mini,'button');
+onEmbeddedTap($('audio-track-controls').parentElement,'#audio-guide-toggle, #audio-note-open, #dock42 button');
 
 selectScene(routeZone(),false);
+setupDownload(APP_BASE,$('passport43'),$('archive-intro'));
+onEmbeddedTap($('passport43'),'.save57, #save-panel button, .resume57, #save-panel a');
+onEmbeddedTap($('archive-intro'),'.save57, #save-panel button, #save-panel a');
 openArchive();
 
 // The symbol starts moving while the guide modules are loading. Hand off that
@@ -669,3 +684,309 @@ async function openArchive(){
  }catch{/* Interaction, interrupted navigation or an older webview. */}
  finally{finish()}
 }
+
+// Artwork is shared by the passport, titles and the listening dock.
+function insignia(id) {
+ const stroke=[
+ 'M32 9C29 20 24 24 14 29Q27 35 32 48Q37 35 50 29Q37 24 32 9Z M32 21Q33 26 29 30Q28 25 26 27Q25 37 32 37Q41 35 35 26Q35 30 33 30Z',
+ 'M13 44L16 38L24 36L29 41L25 46H14ZM30 45L33 39L42 37L50 42L47 46H30ZM20 32L17 28L21 23L25 25M42 25L47 24L50 30L46 33M30 35C21 32 28 24 29 22L30 26Q35 20 32 14Q46 28 35 35Q37 32 33 29Z',
+ 'M13 43V31L17 24Q31 12 47 24L51 31V43ZM18 43V32Q22 21 32 21Q44 21 46 32V43M23 43V35A9 9 0 0 1 41 35V43M11 46H53M18 31H13M46 31H51M32 17V21M21 21L23 24M43 21L41 24',
+ 'M12 43V29Q32 17 51 29V43ZM19 43V34Q23 29 28 34V43M32 35H45M35 39H45M12 46H51M15 22C24 19 20 16 15 18Q10 19 14 15M25 19C34 18 42 21 48 17C51 13 45 12 42 14M29 14L37 14',
+ 'M13 45V27L21 23V12H33V22H41V29H51V45ZM19 12H35M20 45V36A7 7 0 0 1 34 36V45M41 29V44M14 48H49M25 19H29M41 34H51M16 27H38M25 45V40H29V45',
+ 'M21 44V21H43V44M17 21V17H47V21ZM19 45H45V49H19ZM27 17V12H37V17M21 28H43M21 36H43M28 21V36M36 21V36M28 44V40H36V44M23 24H26M30 32H34M38 24H41',
+ 'M18 25Q32 20 46 25V43Q32 47 18 43ZM18 27H46M21 44L19 49M43 44L45 49M36 22V12H49V16H40V22M25 30H39V39H25ZM28 33V36M32 33V36M36 33V36M28 42H36M13 23L16 25',
+ 'M11 35L33 29L52 35L31 42ZM11 35V42L31 49L52 42V35M31 42V49M22 30L37 18L47 28L30 33M26 27L22 23L19 24L13 18L17 14L24 19L23 21L28 25M32 21L43 31'
+ ][id];
+ return '<svg class="seal57" aria-hidden="true" focusable="false" width="56" height="56" viewBox="0 0 64 64" fill="none" stroke="currentColor"><circle cx="32" cy="32" r="30" opacity=".38"/><circle cx="32" cy="32" r="27" stroke-width="2" stroke-dasharray=".8 3.441" opacity=".67"/><path stroke-width="1.25" d="M32 0v7M32 57v7M0 32h7M57 32h7"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" d="'+stroke+'"/></svg>';
+}
+function instruments(zones,guideHead,root){
+ const $=id=>document.getElementById(id);
+ const audio=$('exhibit-audio'),controls=$('audio-track-controls'),play=$('audio-guide-toggle'),main=$('main');
+ const reduced=matchMedia('(prefers-reduced-motion:reduce)');
+ const enabled=()=>!reduced.matches&&!document.hidden&&!document.body.classList.contains('archive-paused');
+ let pointer=false,active=-1,timer,frame=0;
+ const badge=document.createElement('span');badge.className='section-art';guideHead.prepend(badge);
+ const EASE='cubic-bezier(.23,1,.32,1)';
+ function flicker(el,frames,duration){
+  if(el?.animate&&enabled()&&pointer){el.animate(frames,{duration,easing:EASE})}
+ }
+ function change(zone){
+  const n=zones.indexOf(zone);if(n===active)return;
+  badge.innerHTML=insignia(n);
+  if(active>=0){
+   const el=n?guideHead:$('archive-intro');
+   flicker(el,[{opacity:.42,transform:'translateY(7px)'},{opacity:1,transform:'translateY(0)'}],240);
+   scan(el);
+  }
+  active=n;
+  mini.hidden=true;
+  mini.querySelector('.mini-name').textContent=zone.title;
+  draw();schedule();
+ }
+ function scan(el){
+  if(!el||!el.animate||!el.offsetWidth||!enabled()||!pointer)return;
+  const line=document.createElement('i');line.className='sweep57';line.setAttribute('aria-hidden','true');el.append(line);
+  const a=line.animate([{opacity:0,transform:'translateY(0)'},{opacity:.95,offset:.34},{opacity:0,transform:'translateY('+Math.min(el.clientHeight,640)+'px)'}],{duration:270,easing:'cubic-bezier(.77,0,.175,1)'});
+  a.finished.catch(()=>{}).finally(()=>line.remove())
+ }
+ document.addEventListener('keydown',()=>{pointer=false},true);
+ document.addEventListener('pointerdown',()=>{pointer=true},true);
+ document.addEventListener('click',e=>{
+  const b=e.target.closest('button,summary,.pack-home');
+  if(!b||!pointer||b.disabled||!enabled())return;
+  if(e.isTrusted&&matchMedia('(pointer:coarse)').matches&&!b.closest('.stove-scan')){
+   try{navigator.vibrate?.(9)}catch{}
+  }
+  if(!b.matches('.icon-button,.exhibit-hotspot,.native-ar')&&b.getBoundingClientRect().width>75&&b.animate){
+   const glint=document.createElement('i');
+   glint.className='glint57';glint.setAttribute('aria-hidden','true');
+   // Draw above the pressed control without clipping its focus outline or moving its contents.
+   const rect=b.getBoundingClientRect();
+   const mask=document.createElement('span');mask.className='flash57';
+   mask.style.cssText='left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px;height:'+rect.height+'px;border-radius:'+getComputedStyle(b).borderRadius;
+   mask.append(glint);document.body.append(mask);
+   glint.animate([{opacity:0,transform:'translateX(-110%) skewX(-23deg)'},{opacity:.9,offset:.39},{opacity:0,transform:'translateX(370%) skewX(-23deg)'}],{duration:225,easing:EASE}).finished.catch(()=>{}).finally(()=>mask.remove());
+  }
+ },true);
+ document.addEventListener('load',event=>{
+  const view=event.target;
+  if(view.localName!=='model-viewer'||!enabled()||!view.animate)return;
+  const wrap=view.parentElement;
+  view.animate([
+   {opacity:.2,transform:'scale(.966)',filter:'grayscale(1) brightness(1.7) drop-shadow(0 0 2px #ffd78c)'},
+   {opacity:.72,filter:'grayscale(.45) brightness(1.12) drop-shadow(0 0 1px #ffc785)',offset:.42},
+   {opacity:1,transform:'scale(1)',filter:'none'}
+  ],{duration:310,easing:EASE});
+  if(getComputedStyle(wrap).position!=='static')scan(wrap);
+ },true);
+ // RMS envelopes come from the eight actual recordings. No WebAudio routing or new autoplay policy.
+ const levels=["AAAAEKYYYDRYYYWISMHYWHTNUTQIDFFHFGGHFFBGSXEHYTHSRGKRYYYBOYYYYWEIVWVEQRKQVCMYUUWWUPHFWYYWYLNYKYRTTQPKFJOTTXEKGJIFFDFYYYYWYXYTLHGHIIIFFGJTYYSEMKCGHQYXJQWXVROYTWRTNWWQYWMJKIGAAIVYYSYYYLVYYQFXXWGXXYYYYVUSIRJUJDKHEAAEKKHGESYYYYYTJSRSRXWIJHGXYQQRPVEDAQVUYPVIPYRUMLWXRIDFJIFFMKYXHYQHYVYXVXJOYNPRYYRQHFKPNXYYYXUQGTWLPIOOMXSKSSQOEKQPQSSQIIIADIJKISYVYWPIFYWXHXKYPWPKOLXXPYTEDRNUYYYYSNYIRYYYQXPTMOTJVTLQULPGSITTHHHFFFIIXYYVYYRSYVJWRNTWRWVYUQPKVWPAVQWXMXWVRUSJEPYRNHLOJROJKHTTYNIAAEJJHGEFHMKWYUXYYGORQQYYURMQXPERSRSKRULUVHUWSXHKIQVSQSUNGEPNUNNIBAGKKFAYYNVOTYYKPPLFTSXULONQGSVLGEDINYWXEXXYTVUPYYMMAJJLYSHMHNOOPEUTRPMOKNILOHEEGJIHLYWYYPWOYYPRRTSYYLPTOUSQXRXSRLUNFONJSMSVMECGHFFFIJOYYYRYYYOPGUVJPXMQLIGADMPIWPLYOPNIHFGFFGQWYYHVSUXTHNPHDEJIGMXVVUYWYWPQMSJVMYSOLMJWYUPJVJVQKIFHCBHIGFGMYVUYIVVMYALWYSYSIYOPKJYXGJRYYYVLUWPDCDBAAAAAAAAAA","AAAAPYEGVTMYNUKWQUTJIEAGIPYVQNPYNKYYQNWKXLSNYNIGGEEJKGACEJLUSEYYYYYGYYTYRKYOYRYJSNGGGEGGEDCSYTYSYRMGVIEJSYXNQVRWYYTHXYKCANYYWSSNPNQJUYTRIDGEEADIIGKYXVYYYOYUYYUYQLYYOURNRPIJSVQYHKMQWXOMMJGFEGGEEBMYYYENYQWRTNOMLYTRMPHYNMNSQMPSLIJHAFIJJJGXKJYTGWYYMRIUOFSUSHTSYMYMIDBFKIHUOIYULQSXOTPENTJVYYMHFYOWYJHPKNRRFSTUJKNTOHMIAADIKIGFIWYTVKAQSIXYYYYNOWIUQYJMSTEDKWKSYYWKMYSKLJGEAAFLJYWTMNWUNSLSRPVYUSJYSRSYITLYYSHYTRRUOYYKQOLPNKPEPRSQJGOECJLJLYYRJXYPWYMSKNHWWRNSMMSLPHHQNEIHMPNJRTXYJGOVYSWOYRQYRMNLOPRQTINJQXQPFPOMTTWGJUXKKNIPHGIWPHWYTNQOUQYNIKIICAQYYMPRYRUUYYMGQYYSVDAGMRPPRYYPJHOYSJIFURJGEEEFLLKGADKMYHWNYRTYQJYGUWJFYNKOYWFYUKIFGLYOSWQKPYRPIRYTRVMTKXTJYVXJRYOGEFHGGFHFFBENRISYXWTWYCQKYYXLGTPTWDKUOOOPAYUTYPJWLXYHYWHRULQPLWXJPFEFIHOOYYYHEAAIYTHWQSWLVRYDWXIQJYYNORJTTOFRWRPONRHIOFEHIIGGDIRYYSQUXNMEDUPUYMROTMKKKMNRHGYSHOMNTTPYVDGHFFYNYWQTXXTPKXYTYOWJSXVKKUAOQONMCHIJIHKYYYYYVTXUQYSOJHFIHGHUYYYIUPYYSYPPYTKWYYTYUYVWXTOUONNSPFFEGNTEYXYTDYYPQMGBQNXYJPPNNVQJDIJIGAAWYORYXYSHSQMYYQGYYYNRPJLYYKOOGFYWJYRBTGYSWRVYWSTNYYSRIHAEIJJJGGGIIUYVTYUUIUSYPJUWYMYTKKBAYYLNQMXVKVYXXYPKYMOMVMSVYJFGFFGGFFAGIYQYYPNLSRYVIWTUWUYYMXSYLTIQVNSKRLRQYRPQOJMYWKFFDDBHJYWRRMSKYYVOHUUOJMHUYXQGTQUYYVYOYKSYYTWRYWYPTMJLDWJLNTFOHXYPECIKHYYWGVKYYXPPKPSQPQRTJYYJPWIOGUYKNURCCAOQLWUYHOXFHUXSGIRNVTYMPMSUUXMOGILHEKMYXSYHJINVOLGCAADDAAAAAAAAA","AAAAADTYSHPJKYYTUUJLMNGYSOVSMXYKPXHSGTRHYVPIGHHHGFFNYIYYYJYYRPYVXXRHYWYNNLIIMNKFEFGHMYYTVVRYRKTORMHWYTQMTRYRQSQOTQTMPMRYSWYNHAFLPYSYVNVNOMUDSYQHQOHKYYPMMOMQJAACGKJYKSYQJPIFYUUPGYYYMQUPYWFYYIFDDENSVMXTWYXYOLQYOBWWQVWMGNONSQFADJJIRYXOYYTQNIFFEGFIUYYYUPRYYUFTYQPTSUYYVHTHXWVUKPRYYPMHMHHIIHGVYYYYUTWYQESTWTXWMYYSXYPJNLCHKYYYNOXSTQPEWYHJXWTOSSRMFGGEGHNYVIOIJWIMKNRYNYWSUYYPYYFYYYQSYYWMIKKJLHLIIOTLGFFFIYYNYSVYYYYYYYYYXYYQUYWROLGDCJLOYYYHMJNSNWYWYRHYXYJTHTYGKIHQHILOGTLYVYYCYIPRMRWJJKOIJCFSRHAEIWTOVOOGSVQYYNQDYONQKHNXVQQMMLDPPQVYWIPVOONOSJPPIEAGIKYYMYXYJRYITTAVXQPSYWQNOPLPJFABYIYRKDVTYSPMXIVYMYTHWSRYWOMFKXYIQPLFQQOYTYVPKIJWMLNQLJTSUSJQPIICAFMVYYGYVRYIHNYYSOHRRYVNQGERWTHHGCIKPYYNVWMTRQYYPKTYRRYYIMWYTTWQYNYOINFEDAGJYYRWVLQVYYJYYQLQLYYKONFPTKMRRMMHYPNRKNILFGGFFYYFXXKXNLOPRUSYYUUGTMKWYYVUFCILYNWDYYRUVRPVWVYRTYQMYQQTSVKRMXEXUQIEOLXVGAVOXXRSLRYXQHAIJQMVUKHIHHFITSPTLNCSYYOLRMOITYUYYJIIMNVVOXKGOHMOPNGILIMABEDCAAAAAAAA","AAAAANTQYXCNXWVTYOOLJEAGIJJUYYXYIYXRNXTKLXRXWUYUYTTIUQIFIHJHFEFJYYKYYYSKVNRXXKPTTYVWWFGOMLJOPJPMFIHGHDUYRYYYQPVIGTTUQRHSTTTWRHHWVYVEGVVUHEFEEAOWYFEERYMUVYHSPXRGFJHNONMIKJHBAIKLGYTJTTHRXYIVMPJKPHYUNYUISYWLOXPXGUTHYXKJEDGLKJFGYMYYYSHYYROYVTYFWYYYKPMOHLPGHHGGDIYYUSVYSMYSGTNKSKCVYSVICTPYVSXSMTLTLMMRXYNYUFFILNYUYWRVORPXIPVOESOKOXUJPPQJOGHIIHFGKYSMYSDNOFYXOWNOYYYKTWNYUOYUHFFFLSOVSXOWYYUKOYTNRRORVHNOOOQACHHGFRYYLWSMLJFAADHLJQYWYTXNJXYQIUTIKWVUVYSGLFPUNMNESWYQMEKIGGEEJXYXROSPVRCPORNTWHQSQHTYJLMIEEKSXRKTQXLKGPNDJNNKMKSMNHBABGKJHWYKIRJLVNMLONIYMUWWRYYUPYIVYVYMYWWKERINKLHIRPAACIKIQYIUVMYYYYYYPYYYUYWRYYWOKFFFDDBQYXYFKIRTMCSYNYWNEYXYPPRIWYLLFESIMEMOHOSOYLYSUVGQINHWRKFNGMHJSNHJGARROTQRETSYVXYYOQJYONPILHWTRWIGPGOOHVTYHOTHRMPSNNNHEAAEKKJYEYYYTKIWUMTNAYXYKQRYWRPPPMNDABHIYXWYPJHRTYYNLKXTPYJXYDJYNYYOPMIEUXJUUTLEJRMYUYXPLDOUVEONQKGUUVUGRNCHJHFEOMYSQYEYUIKKYYSLIPWUNNEWYRDEAGIGNYYIXTNRUUVYYALWSMYVIJYYRYJYPWNFJHIIIFFGYYPWYWEVRYYKYXWLTKWYTPLJNRJLSQJKKYMQOKOKJICAHINYUEYSQVGQOPTPLYYOWNNWGUSYXSHAAEYIULSYYPXTSAOYLWVNMVXIYYERQVTJRMYCVUPHEHPSWUDGKWRXYPTQQYVOINMNKUUKIEAGILSQOYROEHYYRLRSSKEOUYYYQHHKQVWNYSNKLGPSPNKKFLGGFAABBAAAAAAA","AAAAAURXVCUXUVYSNJIJJEAGMYSYRMWYYUGOVOOXPMFENUJXYSHRJXRHXPXRYSOKKJIFACLWYYYWYJVWQLYPLOOVLQTROIUMYXXPRGUWVOVDSJTQPQSRXKOGAFOQTRORQVTTPHNUIEQSITPHIFEFIIIUYWMXRYATSWKEUVTQKYGRHXXMMEGIJIHGHYRRYXYSDMHSQWPNJKOOCWSMRROFJUROYYNUQUSYSROGWRMTNHFEGURMPGRMABHIQYUYWWXUUYYLCAUROLTVFOTUUQQTYJQKLHSSLMDFFWOUYYKNQOQUFYYLHGLFXPRYYMKNJKLDDEKKJKYUKYRBQXMTYWGGGHXXQYYQWWWHYTPSRYUDEJYGXVUYXUTVHWYIQSAJJYJYSQTXHMESLMQNGMVUYLNXLEHHHHGEYKRHLTMXYXNYFMKYQNYWQRTVMUJHYYSRKMJIKWRPYWYHQYYWXNTPPRFAASSVFTYQSKORMMLPMQYUHOJPQORMNHULUJCPIJUHEGIIGGHJYSESLFXWJYTSIOJOPLGUKTYYXIIMSTWOUWMSMYYNHOSEEYIYXPPOQYVCNNQSLFLYKORRABIJJBGNYTUUQVHQSMYREBMHRJPEVOOPREGRSYQVRQTQRXFPMIIDAGKYWUHYYMOMVPVHROQYQUQMMTROSUIYTGYTFUTFRQVVOTGTJYVEROIJCTSRIRYYRITREQRLLDTWRUYLMGWYMKNKEAAEKUYTTYRVRIGAYQOHREYYSQSYYKNMSKSPJVVJTVHRPTTFBHYVDOLYUJEIFPSSYXCAMYYJLSNTIGEFGHQYVMWRLIIGFFFIMTYSLTOMKAXUYYNUUYRWKKTHIOTNURYXNJNIMVMDOPJJOPXFKPSSTXXUNJGEPLSTQONOEVUHQTTVKQSTLKIHHFFIVYYSXWXGROSYURQJPUIOVRYRTPJIGFDEXVPRKHWWPQHQSLSTSFSTREUONHLGQRQUNPSNFJEDJIYWATOLLIPTYNRRDADRPXVPMRQVVWRGIODMRHQSLINIHFFECBAABAAAAAA","AAAAAVNQYSCPYVWTYRQNLEAGILUYYYSGKLFFEEAFRRPYYNTGTVILYSAHHHJHFEFKNYRVUYVSLYPQVIVSHESROVLGVMOYUFPEXUHWKYSPYYVXKPUYSQNMNROIGEJJHPYTYTRUYQTWOVSVYTPOYQYSYUMKECIYXAXYKQNGVSMLUMQFRYYJPRYMIVWOROYRYVEQFAFHHFGTYXVWYJYPRMCOYXYTYMFYMYKVWTKRYFXYUJYVIIMVTIEQYMSOLMHUYRSIDRSQYRPONQONMHPRJHBPVVXTDTYOOQIUYONNGRLMNPKYTXWPJGFEEJKJHYYYXYTKYTNNUQRNKJOPUVSPWOWSSPPRTSYEQQPLNMYTNFGCVYKRSGQWHUSOYTMIUSJQOQLRYLKJKOEFGGQYWQCYUYYUYXHONGECIKHAKJYYPSUVRYOTPUYRYRONGTPHGYVYNHWYPRIUYOQPMYXWTWKHVPQNWYPIPXUFOTTYOOPJUOXUHILYTYWKIRRREYWHOMFVOJUOPKHLMPKABFKIGFFELYRVTWPPSSTVYVOYJFVWFEUYYSBWYVSTLWYYIQYWYPALLHJKPNKLYTJYXYXLRSDRPSKQTOFJPYSRJJKGLHLLGIHGHDGLMWXYFVUYEKJPSMTHXYQMFPFYXJKUXMVORLFEEADMRRYYSYPRVVWKYYBHONNQQYPVKTONPIXXJRQIQYIDLLXYFVHGTVRIYPMGOIXRGRTHTRNTYMFVUHFKYYYWWJNSUYTYIHKHEGGGFHGWUCTVFNYYVWUGHYYTYRAMRLSQVQHRLVHLMJIEAGIJKNWGTPIIOKPUXOSHXQTVGSYDLJVXYYSJPMMHLONJXVAYRUTSQKMWYMRKWYYYMICCBGIHSYXPNQMWKROWUDYYYQLOFUYMICWFPOYYOIYQNYELLYYUGLVXKMHFEFYOYTYVHLPIWOGQUHIXTIKJJASLMQYAYMUHHQHSOGSNLLPFLIFEFFJIIOYWYLHNFKLYYUUVUONLJOPMJMQSMQTOKVSSRNQRRYTSHMMEEHYVJYTGYSDKHGYYPYNCVYIJMALMTFPHOOOVIMFGFFGGFFRUUYYYPYTRLNGRYEWYCROMYRUTRYVTJYYLNJSRPOPLRNLMTIHEDCBGYTHRYIMRGTRKYLWUQYWRYOQRMYYUYPLLMXYSORYQNEGFSRYKMROIJTNYGQNQNLMQLILCGKIGESYXLWWRFIYYYBPKSWUPTOGLYYYFFIGOJQPGJMXFLVYHTTHITYGJKDFKPIRMJLRMOLITRYPSSNGKHVVURBGHGFFIJJIVRKTSNRVEYYGJRVOXTXUAOYXYFKNROKMQFGMLQGGYVGNIYUWPKGFJYSNOWRKWSTMSFWQJMGABTPLJKJOLGGEFGHGXYKRQKOPYYYWUWRHYYUMJQCYRUSFDMQQYTRQNXYHAGUSOSYUNMKOEKKLIBEECAABAAAAAAA","AAAAMSYUISVSSVQLOSKIJFAGIJJIPYXXNXWWXGUOIUWJUXRPRWPHQNHQHLLJEDEELQXQSVSPJQHJHSRMONJIQLGGIEAFIGFGHQYIXVQYWVRHTVSRYWVUOYVQTOKUSNQKSNWQRXPFGFTYKWYXVROJVUUNEWSNRRBOIJHFEEEKOYYSYYWUWUTRVSPKIFHFSYTYUYNUNVYPXVRXXUSPTQVWWWUWUMUOQUORTUOMSNRTMOPNLLJHFGEEBCHIXWUYPKVYUYRUFHGHJHFFEYYPTRXYYTLJLIHIUWXXXUVRMSMRPQMRRLLRVRONEJJGAADIKIGQYYYXYKWVYUXSWNRUTPOWSNFFIHDCBNMWVHOTPFGVXSPMMQLLHFFDEIMPSRUTKMOTPWTONLKKLKGNIIHNLHHFFFIJJHVYYYXYXTWVIHVRGLMKHAAIUSTQSNJLLMJHLGEGGEEBGJHGHNYYRYRYYUKXWTTOOLFJIKJJEAEKKLYTYYXXWNRLPPLILPPQTQEEEKSROFQQPNJOLHMIEQUSVMWVKHVWUTNNSOOOPMIMHGHFDDAFIIUYUMIPJDYURFAWTHVUUMEXRPMNQKKJHCDHJJIHGJYYNQVOPQROVWPETUGNSPUNRKTRQNOORRKMLKICAFKMMVTRIPSQNMTORLFNDNOOPLJMLKGNMJLIHCACHLOSTUOUUPLDOTMQAOOORIJGHMKGEGGEEBGNTUWSMLQNROMLJECEJTNPPQOLKIDAPVRWVUYRQRINPQOJSRKNHNOPONIKOLIOLLLJICFGJIFFEEKMKJUYKYSKYYTLYWPUUUQXXTJNAVRVLRHSXMPIHIMYXXXWQYVLWQXUVVSRQSTSRQWJNULUPNRPNMWXMHHWOULROQQPTRPRQGEJIGFOXYQXYVQOLSRXSKNUTSUMLRFUORPUWPNKJLQTQGQQOULQNLSNOGSGEIKIGAAIKKRYYYWRWSQGJLWYTYVTRUPGHGHHHGSTQXVVTJOMKPMQGNJIEAEMTWUORPMQTSSTMGDUDRMKPMMHLJHHGGDILWOOSROLKFMGLPMNJFHJJFAHJKJIPJOURORQNNPPNGMMTRHLHFEIJGABDYQWOOSGWVRUSRQRRBQQMNHFQQFLVFSRRONJHFEFGSYKTOOTJOPEEJITYWYRYSKVVKJTQMPQNIIEETUJQSMXOICIIFFFIIQQRQROSSLIIMMUSRRPONIRPRLNRMGOQPOPQMHFEGGEEBTPOOSRIHKHHPRLRQLGIMTNTPFLJIEAEKKIYUOWTRJUTRQKNQSSJONMQPPPTLGFBHKHSTTUXVLKRLTQKTRQSUSLNUUSSNSRTJOLQJOLPPMNGGFIIHGFFJQUTOVNLLNOIOPQRLDKMMJKKMKLHGFFGHHFHHFEOUYYOVJSYOQPIOVUVRJQIKFQOHLJIDAGKOYYXTSYRUVQTUWWPMNRPVRRJQTNONKPNONNJLFJHFEETXWSRIQPLLEDKTVPSLNGGFEWYOPVWURJRURROHTTSVTRQSLSOOOSPSOJEADJKQGTSNJNMPKMMMGGHFBBHIHGGIUYTIVVIWVMLTTMEKTOLSNOPKIKJEAHJSPRSRQNOGOKRISSOJLSURNOIOQSMPLOOLNKMJLJNNILHBIJIBDIJKJYWWUQXGVHRVSOGWNVXURNPMKTPMMKTJMFEDKVWQSQESOQLMNHSQJHLIKNJMKFJCEIHGFFIJJHGEJLTYWMKMPIOFDJLJHBUYWYWPYWYYOHVVUWXTNWSLRSOUXXVSSPTNUIEAAEKKLMPNPOKOIOOGNOGEHIIIGNUQLRRSKQQSRNHKIGIHWVRKUQTGEFKIFFIOROPQQFRPNIEFHJILLYVQPXQGDDAFIIGNMNHMOLJMIGBXVXYXYYSTYKXYHAHHGAACCBAAAAAA","AAAAATVQYYYSYYYYOJFRPRBGKJHHEFGJKYWTTGULTLFWYYYMLWWUWJVXWQINHMJSPOPGABJJJWWKYTYVNFYXMRHEHQNNTFTVJIXYTIJRJDAAFKYQXXYWUQUDXJKYYGSQTVRYQNTEFEGFEYOSRQYLUQMOEWQXJPHMUXVGOFCJYLGWXYSNTXPMIHGFWYRUORJTRVXJPFJVTIOMKYYPIDADJJGHYGYYMYTVLNNQNWUYYRKPPYQYYGRYIALOGYQQIUYQPQJMKGYYJHFFYSTYQRLLKRYMRPPPWVXUHLFJFFEEAFILWMYRUPYHUYRFPJTYPYMUTQPKSYPOLIIADWOKYTWNPHQQVKRMTTYYYYMKGGGDGOYXAVTMYYJYEYPSLNMOPYYAKJYUYYNQYRYYNNQFPPHFYUHNYTEMSKTLACGKRYYUPWPRFAUPLICAWYIUYMPOGIYQGECAGIHGYYKSJLQSNKLQLQIUNHKRTSQYLAUSIGAEIPMKTVQVLFWJGTAUWVUMNYRUYMJNNNBABGKIGMJRTYMSYTUTNOGMUNHKOYJPRFFFEEAFISLLRNWYGWORWHPIEONGEDJYRJIYRSWLTOLNVRTXQEYYGUXHJKEJMJEEYYXUYXFKMQVDPPLJNLLGKIJLYRVKOYYYRJUTRYJKMTUTYUDOWXEEHKMGFTRILWYNPMROSPBJKJHBAYMWGVQUIXYYVRVTYXXSVRJTXGHURSKIYSLTYRAPKKLTSOQSNKDWYOQRXNYQMMFMYVFQYXNQTTVYKRLQQRWRGGJGCACYOQLLVXWOIVYPQXQRYQJNLRSGNGEFGGFEEXTWSSWOPOGYUPOHLATYIWTDYGKLNMWOUYYYDVURROSPYOIMJEDCBGJXJNKOJTYIOVRPTQPRRPHCEUYSIFUYOUYFLYYRTRKQKRNPNFDADJYXETTYWFWUUYVPAHVWMUGSYNNVPNHHJJDBHNMYUSNYYYLWJUCYUYTMFMUVLFDEJIGTONLJIWWSRULJPYOKWJYLSOUMJFFKIEEGFYYVRNQYUROOMIEGLMSWFPJKNDBAFHDBAAAAAAAA"];
+ const wave=document.createElement('canvas');wave.setAttribute('aria-hidden','true');
+ wave.width=960;wave.height=68;wave.className='voice57';controls.prepend(wave);
+ const mini=document.createElement('aside');mini.hidden=true;mini.id='mini57';mini.setAttribute('aria-label','Плеер аудиогида');
+ mini.innerHTML='<button type="button" class="mini-back" aria-label="Назад на 10 секунд"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M7 9a12 12 0 1 1-3 9M6 3v7h7"/><path d="M9 15l3-2v8M17 15a2.5 2.5 0 0 1 5 0v4a2.5 2.5 0 1 1-5 0Z"/></svg></button><button type="button" class="mini-title" aria-label="К полной записи"><span class="mini-name"></span><span class="mini-time"></span></button><button type="button" class="mini-toggle"></button><button class="mini-hide" type="button" aria-label="Скрыть мини-плеер">×</button><i aria-hidden="true"></i>';
+ document.body.append(mini);
+ const bt=mini.querySelector('.mini-toggle'),clock=mini.querySelector('.mini-time'),played=mini.querySelector('i');
+ let skipped=false,lower=0,upper=innerHeight,seen=parent===window;
+ const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+ function draw(){
+  if(!Number.isFinite(audio.duration)||!audio.duration||active<0)return;
+  const t=audio.currentTime,end=audio.duration,pct=Math.min(1,t/end);
+  if(!mini.hidden){
+   const line=stamp(t)+' / '+stamp(Math.round(end));
+   if(clock.textContent!==line)clock.textContent=line;
+   played.style.transform='scaleX('+pct+')';
+  }
+  if(controls.hidden||!mini.hidden||document.hidden)return;
+  const env=levels[active],ctx=wave.getContext('2d');
+  if(!env||!ctx)return;
+  ctx.clearRect(0,0,960,68);
+  const position=t*12; const ix=Math.floor(position);
+  const motion=enabled();
+  for(let n=0;n<96;n++){
+   const k=motion?Math.min(env.length-1,Math.max(0,ix+n-47)):Math.floor(n*env.length/96);
+   const v=(env.charCodeAt(k)-65)*(1-(position-ix))+((env.charCodeAt(k+1)||65)-65)*(position-ix);
+   const h=motion?3+2.35*v:4+2* (env.charCodeAt(k)-65);
+   ctx.fillStyle=motion?(n===47?'#fff5cd':n<47?'#eec586':'#b09a7e8f'):(n/96<pct?'#eec586':'#ad967c80');
+   ctx.fillRect(10*n+2,34-h*.5,5,h)
+  }
+ }
+ function tick(){
+  timer=0;
+  if(controls.hidden||audio.paused||!enabled()||mini.hidden===false||document.querySelector('dialog[open]'))return;
+  draw();timer=setTimeout(tick,67)
+ }
+ function update(){
+  frame=0;
+  const rect=play.getBoundingClientRect(),embed=parent!==window;
+  const top=embed?lower:0,bottom=embed?upper:innerHeight;
+  const shown=seen&&!skipped&&$('passport43').hidden&&bottom-top>210&&audio.hasAttribute('src')&&Number.isFinite(audio.duration)&&!audio.ended&&!audio.error&&rect.bottom<top+8&&!document.querySelector('dialog[open],.visitor-feedback[open]')&&!document.hidden;
+  if(mini.hidden===!!shown)mini.hidden=!shown;
+  if(shown&&embed){
+   // Keep the tap targets away from the cross-origin frame edge and mobile browser controls.
+   const reserve=Math.max(16,Math.min(82,Math.round((bottom-top)*.09)));
+   mini.style.top=(bottom-60-reserve)+'px';
+  }
+  if(shown){
+   const label=audio.paused?'Продолжить':'Пауза';
+   if(bt.getAttribute('aria-label')!==label){
+    bt.setAttribute('aria-label',label);
+    bt.innerHTML='<svg viewBox="0 0 28 28" aria-hidden="true" fill="currentColor">'+(audio.paused?'<path d="M8 5L23 14L8 23Z"/>':'<path d="M7 5H12V23H7ZM16 5H21V23H16Z"/>')+'</svg>';
+   }
+  }
+  draw();if(!timer&&!shown&&!audio.paused)tick()
+ }
+ function schedule(){if(!frame)frame=requestAnimationFrame(update)}
+ bt.onclick=()=>play.click();
+ mini.querySelector('.mini-back').onclick=()=>{audio.currentTime=Math.max(0,audio.currentTime-10)};
+ mini.querySelector('.mini-hide').onclick=()=>{skipped=true;mini.hidden=true};
+ mini.querySelector('.mini-title').onclick=()=>{
+  if(parent===window)play.scrollIntoView({block:'center',behavior:'instant'});
+  else parent.postMessage({type:'pech-ar:top'},'https://pechmuseum.ru');
+  play.focus({preventScroll:true})
+ };
+ for(const k of ['pause','play','emptied','ended','loadedmetadata','error','seeked','timeupdate','durationchange'])audio.addEventListener(k,schedule);
+ audio.addEventListener('play',()=>{if(play.getBoundingClientRect().bottom>=lower)skipped=false});
+ audio.addEventListener('emptied',()=>{skipped=false;mini.hidden=true});
+ addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule);document.addEventListener('visibilitychange',schedule);
+ document.addEventListener('toggle',schedule,true);
+ new MutationObserver(schedule).observe($('passport43'),{attributes:true,attributeFilter:['hidden']});
+ new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['class']});
+ addEventListener('message',e=>{
+  if(e.origin!=='https://pechmuseum.ru'||e.source!==parent||e.data?.type!=='pech-ar:viewport')return;
+  const {start,end}=e.data;if(Number.isFinite(start)&&Number.isFinite(end)){seen=true;lower=start;upper=end;schedule()}
+ });
+ return {change,mini}
+}
+
+
+// Installed from the first-party guide only. Do not mix the embedded museum page with its own storage.
+function setupDownload(root,pass,home){
+ const files=[["",11809],["app.js",92950],["archive-fire/",11817],["archive-instruction.js",3403],["archive-seal.png",531823],["assets/belaya-scan/belaya-scan-cutaway-v1.webp",158078],["assets/belaya-scan/belaya-scan-exterior-v1.webp",143820],["assets/mark.svg",314],["assets/posters/belaya-folk-fabric-v2.jpg",62357],["assets/posters/belaya-kerchief-v2.jpg",68796],["assets/posters/belaya-layered-fabric-v2.jpg",58686],["assets/posters/belaya-many-hands-v2.jpg",51466],["assets/posters/belaya-straw-v2.jpg",37154],["assets/posters/belaya-yarn-v2.jpg",61870],["assets/posters/bruniquel-diorama-v1.jpg",40718],["assets/posters/bruniquel-terrain-v1.jpg",53545],["assets/posters/bruniquel-terrain-v2.jpg",73248],["assets/posters/burzhuyka-brazier-v1.jpg",53642],["assets/posters/burzhuyka-cone-v1.jpg",63697],["assets/posters/burzhuyka-milk-can-v1.jpg",50332],["assets/posters/burzhuyka-mobile-v1.jpg",51094],["assets/posters/burzhuyka-rim-v1.jpg",45184],["assets/posters/burzhuyka-rocket-v1.jpg",36874],["assets/posters/burzhuyka-rusty-v1.jpg",38504],["assets/posters/burzhuyka-tin-can-v1.jpg",56847],["assets/posters/food-baked-onions-v1.jpg",51887],["assets/posters/food-barley-porridge-v1.jpg",58798],["assets/posters/food-berry-pie-v1.jpg",67731],["assets/posters/food-cabbage-soup-v1.jpg",74235],["assets/posters/food-pork-knuckle-v1.jpg",46585],["assets/posters/food-pot-porridge-v1.jpg",54364],["assets/posters/food-roast-meat-v1.jpg",55880],["assets/posters/food-roasted-duck-v1.jpg",51472],["assets/posters/food-rye-bread-v1.jpg",76875],["assets/posters/glinobitnaya-clay-oven-v1.jpg",43027],["assets/posters/glinobitnaya-mobile-v1.jpg",61943],["assets/posters/glinobitnaya-muroma-ornaments-v1.jpg",44168],["assets/posters/glinobitnaya-neck-ornament-v1.jpg",21966],["assets/posters/glinobitnaya-slavic-figures-v1.jpg",35506],["assets/posters/gollandka-mobile-v1.jpg",54921],["assets/posters/kamenka-mobile-v1.jpg",93806],["assets/posters/kurnaya-mobile-v2.jpg",45917],["assets/posters/stages-arch-v1.jpg",44390],["assets/posters/stages-base-v1.jpg",48164],["assets/posters/stages-stone-v1.jpg",55886],["assets/posters/stages-vault-v1.jpg",54041],["assets/posters/ugol-pechnika-damper-v1.jpg",21096],["assets/posters/ugol-pechnika-metal-stamp-v1.jpg",31655],["assets/posters/ugol-pechnika-mobile-v1.jpg",72927],["assets/posters/ugol-pechnika-wooden-mold-v1.jpg",56775],["assets/video/archive-instruction-v8.jpg",24291],["assets/video/belaya-chimney-v4.jpg",191252],["assets/video/burzhuyka-city-v1.jpg",110198],["assets/video/glinobitnaya-clay-v1.jpg",105053],["assets/video/gollandka-flues-v1.jpg",201597],["assets/video/kamenka-fire-v1.jpg",144850],["assets/video/kurnaya-bath-v1.jpg",158259],["assets/video/ugol-pechnika-brick-v1.jpg",132135],["belaya-scan.js",16856],["belaya/",9762],["burzhuyka-collection.js",14699],["burzhuyka/",9768],["embed-bridge.js",1960],["exhibit-audio.js",27389],["exhibit-hotspots.js",33798],["food-collection.js",6773],["glinobitnaya-collection.js",752],["glinobitnaya/",9774],["gollandka/",9770],["graphite.css",101460],["journey.js",25009],["kamenka/",9766],["kurnaya/",9764],["literata-400.ttf",170668],["missions.js",15465],["model-collection.js",7374],["scene-data.js",17271],["science-gothic-500.ttf",132464],["styles.css",18911],["ugol-pechnika/",9775],["vendor/model-viewer.min.js",979139],["vendor/qr-local.js",75033],["viewer-support.js",2977],["zones.js",685],["assets/audio/archive-fire-audioguide-v1.m4a",1330182],["assets/audio/belaya-audioguide-v2.m4a",1893215],["assets/audio/burzhuyka-audioguide-v3.m4a",2705765],["assets/audio/glinobitnaya-audioguide-v2.m4a",1653385],["assets/audio/gollandka-audioguide-v1.m4a",2704133],["assets/audio/kamenka-audioguide-v2.m4a",2213103],["assets/audio/kurnaya-audioguide-v1.m4a",2032393],["assets/audio/ugol-pechnika-audioguide-v1.m4a",1989832],["assets/fast/belaya-folk-fabric-v2.glb",2344564],["assets/fast/belaya-kerchief-v2.glb",2317660],["assets/fast/belaya-layered-fabric-v2.glb",3299648],["assets/fast/belaya-many-hands-v2.glb",3161172],["assets/fast/belaya-scan-cutaway-v1.glb",2355856],["assets/fast/belaya-scan-exterior-v1.glb",2053028],["assets/fast/belaya-straw-v2.glb",2605096],["assets/fast/belaya-yarn-v2.glb",3405360],["assets/fast/bruniquel-diorama-v1.glb",2194504],["assets/fast/bruniquel-terrain-v2.glb",2128452],["assets/fast/burzhuyka-brazier-v1.glb",2144140],["assets/fast/burzhuyka-cone-v1.glb",2096000],["assets/fast/burzhuyka-milk-can-v1.glb",2158996],["assets/fast/burzhuyka-mobile-v1.glb",2628308],["assets/fast/burzhuyka-rim-v1.glb",2274036],["assets/fast/burzhuyka-rocket-v1.glb",2100532],["assets/fast/burzhuyka-rusty-v1.glb",2168356],["assets/fast/burzhuyka-tin-can-v1.glb",2334472],["assets/fast/food-baked-onions-v1.glb",2038780],["assets/fast/food-barley-porridge-v1.glb",1930820],["assets/fast/food-berry-pie-v1.glb",1996820],["assets/fast/food-cabbage-soup-v1.glb",1931456],["assets/fast/food-pork-knuckle-v1.glb",2020532],["assets/fast/food-pot-porridge-v1.glb",2183936],["assets/fast/food-roast-meat-v1.glb",1913224],["assets/fast/food-roasted-duck-v1.glb",1992092],["assets/fast/food-rye-bread-v1.glb",1990308],["assets/fast/glinobitnaya-clay-oven-v1.glb",2238952],["assets/fast/glinobitnaya-mobile-v1.glb",2313480],["assets/fast/glinobitnaya-muroma-ornaments-v1.glb",2102632],["assets/fast/glinobitnaya-neck-ornament-v1.glb",1912892],["assets/fast/glinobitnaya-slavic-figures-v1.glb",1973380],["assets/fast/gollandka-mobile-v1.glb",2593532],["assets/fast/kamenka-mobile-v1.glb",2663056],["assets/fast/kurnaya-mobile-v2.glb",2085108],["assets/fast/stages-arch-v1.glb",2107332],["assets/fast/stages-base-v1.glb",1857916],["assets/fast/stages-stone-v1.glb",2333960],["assets/fast/stages-vault-v1.glb",2207040],["assets/fast/ugol-pechnika-damper-v1.glb",1973576],["assets/fast/ugol-pechnika-metal-stamp-v1.glb",1818444],["assets/fast/ugol-pechnika-mobile-v1.glb",5566668],["assets/fast/ugol-pechnika-wooden-mold-v1.glb",2053240],["assets/video/archive-instruction-v8.mp4",6667173],["assets/video/belaya-chimney-v4.mp4",2664624],["assets/video/burzhuyka-city-v1.mp4",3298359],["assets/video/glinobitnaya-clay-v1.mp4",2035923],["assets/video/gollandka-flues-v1.mp4",2843972],["assets/video/kamenka-fire-v1.mp4",3643067],["assets/video/kurnaya-bath-v1.mp4",2770723],["assets/video/ugol-pechnika-brick-v1.mp4",3022966]], total=files.reduce((s,[,bytes])=>s+bytes,0), size=Math.round(total/1000000);
+ const direct=self===top;
+ const key='pech-route:'+root.pathname+':57';
+ const label='Сохранить без сети';
+ const via=new URL(location.href).searchParams.get('via');
+ const canonical=new URL(root);
+ if(via==='test')canonical.searchParams.set('via','test');
+ const link=new URL(canonical);link.hash='offline';
+ const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>';
+ const opener=()=>'<button class="save57" type="button" aria-controls="save-panel" aria-expanded="false">'+icon+'<span>'+label+'</span><small>≈ '+size+' МБ</small></button>';
+ const anchors=[home,pass].map(container=>{
+  const slot=document.createElement('div');slot.className='save-slot';slot.innerHTML=opener();
+  container.append(slot);return slot;
+ });
+ const panel=document.createElement('section');
+ panel.id='save-panel';panel.hidden=true;
+ panel.innerHTML='<p class="pack-intro">Без интернета будут доступны 8 аудиозаписей, тексты, 43 модели, 7 фильмов и видеоинструкция.</p>'+
+ (direct?'<p class="pack-hint">Загружайте по Wi-Fi. Оставьте вкладку открытой до конца загрузки и добавьте её в закладки.</p>'+
+ '<progress aria-label="Сохранение маршрута" value="0" max="100"></progress><p class="pack-status" role="status" aria-live="polite"></p>'+
+ '<button type="button" class="pack-start">Загрузить всё</button><button type="button" class="pack-pause" hidden>Приостановить</button>'+
+ '<a class="pack-home" hidden>Открыть сохранённый гид</a><button type="button" class="pack-remove" hidden>Удалить загрузку</button><div class="pack-confirm" hidden>Удалить материалы с устройства? Прогресс в журнале сохранится.<button type="button">Удалить</button><button type="button">Отмена</button></div>'
+ :'<p>Откройте гид в отдельной вкладке и нажмите «Загрузить всё». Добавьте вкладку в закладки. Без интернета открывайте именно её.</p><a class="pack-home" target="_blank" rel="noopener">Открыть гид для загрузки ↗</a>');
+ const homeLink=panel.querySelector('.pack-home');homeLink.href=(direct?canonical:link).href;
+ let running=false,paused=false,controller,ready=false,stored=0;
+ const toggles=anchors.map(slot=>slot.querySelector('button'));
+ function expand(index){
+  const open=panel.hidden||panel.parentElement!==anchors[index];
+  toggles.forEach((b,i)=>b.setAttribute('aria-expanded',String(open&&i===index)));
+  panel.hidden=!open;
+  if(open){
+   anchors[index].append(panel);
+   if(direct&&!running)inspect();
+  }
+ }
+ toggles.forEach((button,i)=>button.onclick=()=>expand(i));
+ if(!direct)return;
+ const by=q=>panel.querySelector(q);
+ const bar=by('progress'),status=by('.pack-status'),start=by('.pack-start'),pause=by('.pack-pause'),remove=by('.pack-remove'),confirm=by('.pack-confirm');
+ const supported=!!(isSecureContext&&navigator.serviceWorker&&window.caches&&window.AbortController);
+ const absolute=p=>new URL(p,root).href;
+ function show(message=''){
+  const pct=Math.min(ready?100:99,Math.floor(stored*100/total));
+  bar.value=pct;bar.hidden=!running&&!stored&&!ready;
+  status.textContent=message||(ready?'Гид сохранён. Открывайте эту вкладку даже без интернета.':(stored||running? (running?'Загрузка':'Пауза')+' · '+pct+'% · '+(stored/1000000).toFixed(1)+' МБ':''));
+  toggles.forEach(b=>{
+   b.querySelector('span').textContent=ready?'Маршрут сохранён':running?'Загрузка · '+pct+'%':stored?'Продолжить загрузку':label;
+   b.querySelector('small').textContent=ready?'✓':'≈ '+size+' МБ';
+  });
+  start.hidden=running||ready||!supported;pause.hidden=!running;pause.disabled=paused;
+  start.textContent=stored?'Продолжить загрузку':'Загрузить всё';
+  remove.hidden=running||!stored||!confirm.hidden;homeLink.hidden=!ready;
+  by('.pack-hint').hidden=ready||!supported;
+ }
+ function state(keys){
+  const set=new Set(keys.map(k=>k.url));
+  stored=files.reduce((s,[p,b])=>s+(set.has(absolute(p))?b:0),0);
+  return files.filter(([p])=>!set.has(absolute(p)));
+ }
+ async function inspect(){
+  if(!supported)return show('Сохранение недоступно. Откройте гид в обычном браузере с поддержкой офлайн-режима.');
+  try{
+   if(!await caches.has(key))return;
+   const cache=await caches.open(key),keys=await cache.keys();
+   const reg=await navigator.serviceWorker.getRegistration(root.href);
+   if(running)return;
+   const todo=state(keys);
+   ready=!!reg?.active&&!todo.length;show();
+  }catch{show('Браузер ограничил доступ к памяти. Попробуйте обычную вкладку.')}
+ }
+ async function take(cache,[path,bytes]){
+  const href=absolute(path);
+  const c=new AbortController(),abort=()=>c.abort();
+  const timer=setTimeout(abort,120000);
+  controller.signal.addEventListener('abort',abort,{once:true});
+  try{
+   const r=await fetch(href,{cache:'reload',headers:{'X-Pech-Save':'57'},signal:c.signal});
+   if(r.status!==200||r.type==='opaque'||r.redirected&&!r.url.startsWith(root.href))throw Error('missing');
+   const type=r.headers.get('content-type')||'';
+   if((path===''||path.endsWith('/'))!==type.includes('text/html'))throw Error('wrong type');
+   if(/\.(m4a|mp4|glb|jpg|webp|png|ttf)$/.test(path)){
+    const blob=await r.blob();
+    if(blob.size!==bytes)throw Error('incomplete');
+    const headers=new Headers(r.headers);headers.delete('Content-Encoding');headers.set('Content-Length',String(bytes));
+    await cache.put(href,new Response(blob,{headers}));
+   }else await cache.put(href,r);
+   stored+=bytes;show()
+  } finally {clearTimeout(timer);controller.signal.removeEventListener('abort',abort)}
+ }
+ async function save(){
+  if(running||!supported)return;
+  controller=new AbortController();paused=false;running=true;ready=false;
+  confirm.hidden=true;show('Проверяем память устройства…');
+  let message='';
+  try{
+   if(!navigator.onLine)throw Error('network');
+   const reg=await navigator.serviceWorker.register(new URL('guide-sw.js',root),{scope:root.pathname,updateViaCache:'none'});
+   await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('worker')),18000))]);
+   const cache=await caches.open(key),todo=state(await cache.keys());
+   const info=await navigator.storage?.estimate?.().catch(()=>null);
+   if(info?.quota&&info.quota-info.usage<total-stored)throw new DOMException('storage','QuotaExceededError');
+   const missing=[];let quota=false;
+   async function load(){
+    while(!paused&&todo.length&&!quota&&navigator.onLine){
+     const item=todo.shift();
+     try{await take(cache,item)}
+     catch(e){
+      if(e.name==='QuotaExceededError'){quota=true;break}
+      if(!paused)missing.push(item)
+     }
+    }
+   }
+   await Promise.all([load(),load()]);
+   if(!paused&&!quota&&missing.length&&navigator.onLine){
+    const retry=missing.splice(0);todo.push(...retry);await load();
+   }
+   const left=state(await cache.keys());
+   if(quota)throw new DOMException('storage','QuotaExceededError');
+   ready=left.length===0&&!!reg.active;
+   if(!ready&&!paused)message=!navigator.onLine?'Связь прервалась. Продолжите, когда появится сеть.':'Осталось файлов — '+left.length+'. Нажмите «Продолжить загрузку».';
+   if(ready){
+    // Retire our previous route only after all assets of the new one were saved.
+    for(const n of await caches.keys())if(n==='pech-route-42a'||n.startsWith('pech-route:'+root.pathname+':')&&/^\d+$/.test(n.split(':').pop())&&Number(n.split(':').pop())<57)await caches.delete(n);
+   }
+  }catch(e){
+   message=e.name==='QuotaExceededError'?'Недостаточно места. Освободите память и продолжите.':!navigator.onLine?'Нет сети. Загрузка продолжится по нажатию после подключения.':'Браузер не смог сохранить маршрут. Проверьте соединение и доступ к памяти.';
+  }finally{running=false;controller=null;show(message)}
+ }
+ function single(fn){
+  if(!navigator.locks)return fn();
+  return navigator.locks.request(key,{ifAvailable:true},lock=>lock?fn():show('Маршрут уже загружается в другой вкладке.'))
+ }
+ start.onclick=()=>single(save);
+ pause.onclick=()=>{if(controller){paused=true;controller.abort();show('Останавливаем…')}};
+ remove.onclick=()=>{confirm.hidden=false;show();confirm.querySelector('button:last-child').focus()};
+ confirm.lastElementChild.onclick=()=>{confirm.hidden=true;show()};
+ confirm.firstElementChild.onclick=()=>single(async()=>{
+  try{await caches.delete(key);stored=0;ready=false;confirm.hidden=true;show('Загрузка удалена. Ваш журнал сохранён.')}
+  catch{show('Не удалось удалить локальную копию.')}
+ });
+ show();inspect();
+ if(location.hash==='#offline'){
+  expand(0);
+  const focus=()=>{if(document.getElementById('archive-start'))return setTimeout(focus,150);
+   toggles[0].scrollIntoView({block:'center',behavior:'instant'});if(!start.hidden)start.focus({preventScroll:true})};
+  setTimeout(focus,200)
+ }
+}
+

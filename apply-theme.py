@@ -21,12 +21,12 @@ for name in ('viewer-support.js', 'app.js', 'archive-instruction.js', 'belaya-sc
         shutil.copyfile(name, site / name)
 audio = site / 'assets' / 'audio'
 audio.mkdir(parents=True, exist_ok=True)
-for pattern in ('kamenka-audioguide-v*.m4a', 'archive-fire-audioguide-v*.m4a', 'glinobitnaya-audioguide-v*.m4a', 'kurnaya-audioguide-v*.m4a', 'belaya-audioguide-v*.m4a', 'gollandka-audioguide-v*.m4a', 'burzhuyka-audioguide-v*.m4a'):
+for pattern in ('kamenka-audioguide-v*.m4a', 'archive-fire-audioguide-v*.m4a', 'glinobitnaya-audioguide-v*.m4a', 'kurnaya-audioguide-v*.m4a', 'belaya-audioguide-v*.m4a', 'gollandka-audioguide-v*.m4a', 'burzhuyka-audioguide-v*.m4a', 'ugol-pechnika-audioguide-v*.m4a'):
     for recording in Path('.').glob(pattern):
         shutil.copyfile(recording, audio / recording.name)
 video = site / 'assets' / 'video'
 video.mkdir(parents=True, exist_ok=True)
-for pattern in ('archive-instruction-v*.mp4', 'archive-instruction-v*.jpg', 'kamenka-fire-v1.mp4', 'kamenka-fire-v1.jpg', 'glinobitnaya-clay-v1.mp4', 'glinobitnaya-clay-v1.jpg', 'gollandka-flues-v1.mp4', 'gollandka-flues-v1.jpg', 'belaya-chimney-v4.mp4', 'belaya-chimney-v4.jpg'):
+for pattern in ('burzhuyka-city-v1.jpg','burzhuyka-city-v1.mp4','kurnaya-bath-v1.jpg','kurnaya-bath-v1.mp4','ugol-pechnika-brick-v1.jpg','ugol-pechnika-brick-v1.mp4', 'archive-instruction-v*.mp4', 'archive-instruction-v*.jpg', 'kamenka-fire-v1.mp4', 'kamenka-fire-v1.jpg', 'glinobitnaya-clay-v1.mp4', 'glinobitnaya-clay-v1.jpg', 'gollandka-flues-v1.mp4', 'gollandka-flues-v1.jpg', 'belaya-chimney-v4.mp4', 'belaya-chimney-v4.jpg'):
     for media in Path('.').glob(pattern):
         shutil.copyfile(media, video / media.name)
 scan = site / 'assets' / 'belaya-scan'
@@ -43,7 +43,7 @@ app = site / 'app.js'
 code = app.read_text()
 code = re.sub(r"(from './burzhuyka-collection\.js)(?:\?[^']*)?(')", rf'\1?v={revision}\2', code)
 code = re.sub(r"(from './exhibit-hotspots\.js)(?:\?[^']*)?(')", rf'\1?v={revision}\2', code)
-for module in ('zones', 'scene-data', 'archive-instruction', 'belaya-scan', 'exhibit-audio', 'glinobitnaya-collection', 'model-collection', 'food-collection'):
+for module in ('journey', 'zones', 'scene-data', 'archive-instruction', 'belaya-scan', 'exhibit-audio', 'glinobitnaya-collection', 'model-collection', 'food-collection'):
     code = re.sub(r"(from './" + module + r"\.js)(?:\?[^']*)?(')", rf'\1?v={revision}\2', code)
 code = code.replace("$('viewer-badge').textContent=s.badge;", "$('viewer-badge').textContent=id==='kamenka'?'Жилище пещерного человека':zone.title;")
 app.write_text(code)
